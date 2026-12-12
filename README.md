@@ -1,5 +1,9 @@
 # Project Feltline
 
+**[Download FELTLINE 1.0 for Android (APK, 37 MiB)](https://github.com/John-Pablo-void/Project-Feltline/raw/refs/heads/android-apk/FELTLINE-1.0-arm64.apk)** · [Release notes and checksum](https://github.com/John-Pablo-void/Project-Feltline/releases/tag/v1.0.0-preview)
+
+Sign in to GitHub with access to this private repository. This preview requires Android 7.0 or later on a 64-bit ARM phone. If the download does not start, [open the APK file page](https://github.com/John-Pablo-void/Project-Feltline/blob/android-apk/FELTLINE-1.0-arm64.apk) and select **Download raw file**.
+
 **FELTLINE · Texas Hold’em Table Manager** is a landscape, offline scorekeeper for a physical game with 2–10 players. Deal your own cards. The app keeps track of action, fictional chips and the board count. It never deals, ranks a player's actual cards, assigns a cash value or moves money.
 
 ## Use at the table
