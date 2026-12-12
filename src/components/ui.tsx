@@ -96,6 +96,8 @@ export function Button({
   const ink = primary ? t.dark : danger ? t.danger : t.ink,
     accent = primary ? t.dark : danger ? t.danger : t.gold;
   const r = t.radius;
+  const solid = primary && p.theme === 'Light';
+  const fill = plain ? 'transparent' : primary ? t.gold : t.button;
   return (
     <Pressable
       accessibilityRole="button"
@@ -122,16 +124,13 @@ export function Button({
           transitionDuration: move ? 110 : 0,
           transform: [{ scale: down && move ? 0.97 : 1 }],
           borderRadius: r,
+          backgroundColor: fill,
           boxShadow: plain ? undefined : t.shadow,
         }}
       >
         <LinearGradient
           colors={
-            plain
-              ? ['transparent', 'transparent']
-              : primary
-                ? [t.gold, t.shade]
-                : [t.button, t.surface]
+            plain || solid ? [fill, fill] : primary ? [t.gold, t.shade] : [t.button, t.surface]
           }
           style={[
             row,
@@ -139,8 +138,10 @@ export function Button({
             {
               flex: 1,
               paddingHorizontal: big ? 18 : only ? 0 : small ? 7 : 12,
-              borderWidth: plain ? 0 : 1,
-              borderColor: primary ? t.gold : danger ? t.danger : t.edge,
+              borderWidth: plain || primary ? 0 : 1,
+              backgroundColor: solid ? fill : undefined,
+              overflow: 'hidden',
+              borderColor: danger ? t.danger : t.edge,
               borderRadius: r,
               gap: big ? 15 : 6,
             },
@@ -215,6 +216,7 @@ export function Input({
         placeholderTextColor={t.muted}
         maxLength={max}
         autoCorrect={false}
+        selectTextOnFocus={numeric}
         keyboardType={numeric ? 'number-pad' : 'default'}
         style={{
           fontFamily: 'Bold',

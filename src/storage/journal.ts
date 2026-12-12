@@ -1,6 +1,6 @@
 import { streets, ranks, type State, type Action } from '../engine/model';
 import { engine } from '../engine/game';
-import type { RecordV1 } from './history';
+import { restoreEvent, type RecordV1 } from './history';
 export const potName = (i: number) => (i ? 'Side ' + i : 'Main');
 export const category = (s: State, id: number) => ranks[s.categories[id]]?.[0];
 export function summary(s: State) {
@@ -73,7 +73,7 @@ export function journal(r: RecordV1) {
     },
   ];
   for (const a of r.events.slice(0, r.cursor)) {
-    const next = engine.apply(s, a);
+    const next = restoreEvent(engine, s, a);
     rows.push({
       title:
         'Hand ' +

@@ -110,7 +110,9 @@ export function Seating({
   render,
   children,
   effect,
+  dealer,
 }: {
+  dealer?: number;
   seats: number[];
   players: Member[];
   drop: (id: number, to: number) => void;
@@ -188,6 +190,8 @@ export function Seating({
                   row,
                   {
                     maxWidth: '96%',
+                    borderWidth: 1,
+                    borderColor: i === dealer ? t.gold : t.edge,
                     padding: 6,
                     borderRadius: t.radius,
                     backgroundColor: t.surface,
@@ -200,8 +204,18 @@ export function Seating({
                     height: 22,
                     borderRadius: 12,
                     backgroundColor: players[id].color,
+                    ...center,
                   }}
-                />
+                >
+                  <T size={12} bold color="#111825">
+                    {i + 1}
+                  </T>
+                </View>
+                {i === dealer && (
+                  <T color={t.gold} size="micro" bold>
+                    D
+                  </T>
+                )}
                 <T one bold style={{ flexShrink: 1 }}>
                   {players[id].name}
                 </T>

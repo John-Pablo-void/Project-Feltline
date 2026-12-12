@@ -7,6 +7,7 @@ import { type State, board } from '@/engine/model';
 import { status } from '@/engine/game';
 import { handTotal, pots } from '@/engine/pots';
 import { center, row, useDesign } from '@/theme';
+import { TableMoment, type Moment } from './table-moment';
 
 function Chip({ color, large = false }: { color?: string; large?: boolean }) {
   const { t, p } = useDesign(),
@@ -63,7 +64,9 @@ function Card({ small = false, muted = false }: { small?: boolean; muted?: boole
 function Badge({ s, id, size }: { s: State; id: number; size: Size }) {
   const { t, p, move, arcade } = useDesign();
   const q = s.players[id],
+    won = s.result?.won[id] ?? 0,
     active = id === s.actor,
+    highlight = active || !!won,
     fold = q.fold,
     out = status(s, id) === 'Out';
   if (out && !p.out) return null;
@@ -72,17 +75,19 @@ function Badge({ s, id, size }: { s: State; id: number; size: Size }) {
   const d = compact ? (active ? 21 : 17) : active ? 25 : 20;
   const count = Math.min(6, Math.ceil((q.stack * 4) / s.rules.stack));
   const blind = id === s.bb ? 'BB' : id === s.sb ? 'SB' : '';
-  const tag = out
-    ? 'OUT'
-    : fold
-      ? 'FOLD'
-      : !q.stack
-        ? 'ALL-IN'
-        : active
-          ? 'TURN'
-          : q.street
-            ? 'In ' + q.street
-            : '';
+  const tag = won
+    ? '+' + won + ' WON'
+    : out
+      ? 'OUT'
+      : fold
+        ? 'FOLD'
+        : !q.stack
+          ? 'ALL-IN'
+          : active
+            ? 'TURN'
+            : !s.result && q.street
+              ? 'In ' + q.street
+              : '';
   return (
     <View
       style={[
@@ -91,10 +96,10 @@ function Badge({ s, id, size }: { s: State; id: number; size: Size }) {
           width: '98%',
           maxHeight: '100%',
           backgroundColor: t.surface,
-          borderWidth: active ? 2 : 1,
-          borderColor: active ? t.gold : t.edge,
+          borderWidth: highlight ? 2 : 1,
+          borderColor: highlight ? t.gold : t.edge,
           borderRadius: t.radius,
-          boxShadow: active ? '0 0 11px ' + t.shade : t.shadow,
+          boxShadow: highlight ? '0 0 11px ' + t.shade : t.shadow,
           paddingHorizontal: 3,
           paddingVertical: compact ? 1 : 4,
           opacity: out ? 0.78 : 1,
@@ -108,9 +113,9 @@ function Badge({ s, id, size }: { s: State; id: number; size: Size }) {
             {
               width: d,
               height: d,
-              borderWidth: active ? 2 : 1,
+              borderWidth: highlight ? 2 : 1,
               borderRadius: d,
-              borderColor: active ? t.gold : t.muted,
+              borderColor: highlight ? t.gold : t.muted,
               backgroundColor: color,
             },
           ]}
@@ -124,12 +129,12 @@ function Badge({ s, id, size }: { s: State; id: number; size: Size }) {
           )}
         </View>
         <View style={{ flexShrink: 1 }}>
-          {(p.names || active || out || (!p.counts && !p.hands && !p.stacks)) && (
+          {(p.names || highlight || out || (!p.counts && !p.hands && !p.stacks)) && (
             <T
               one
               size={compact ? (active ? 13 : 12) : active ? 15 : 13}
               bold
-              color={active ? t.gold : t.ink}
+              color={highlight ? t.gold : t.ink}
             >
               {q.name}
             </T>
@@ -152,7 +157,7 @@ function Badge({ s, id, size }: { s: State; id: number; size: Size }) {
         {p.hands && !out && (!fold || p.folded) && (
           <Animated.View
             key={s.hand}
-            entering={move ? FadeInDown.duration(220) : undefined}
+            entering={move ? FadeInDown.delay(id * 32).duration(260) : undefined}
             style={{ flexDirection: 'row', transform: [{ rotate: fold ? '38deg' : '-9deg' }] }}
           >
             <Card small muted={fold} />
@@ -200,12 +205,12 @@ function Transfer({ flight, size, s }: { flight: Flight; size: Size; s: State })
   const { slots } = geometry(size, s.seats.length);
   return (
     <View pointerEvents="none" style={{ position: 'absolute', inset: 0, zIndex: 15 }}>
-      {flight.ids.map((id) => {
+      {flight.ids.map((id, i) => {
         const pt = slots[s.seats.indexOf(id)];
-        const at = (k: number) => ({
+        const at = (k: number, lift = 0) => ({
           transform: [
             { translateX: (pt.x - size.w / 2) * k },
-            { translateY: (pt.y - size.h / 2) * k },
+            { translateY: (pt.y - size.h / 2) * k - lift },
           ],
         });
         return (
@@ -216,11 +221,14 @@ function Transfer({ flight, size, s }: { flight: Flight; size: Size; s: State })
               position: 'absolute',
               left: size.w / 2 - 12,
               top: size.h / 2 - 12,
-              animationDuration: 260 * p.intensity,
+              opacity: 0,
+              animationDelay: flight.out ? (90 + 18 * i) * p.intensity : 0,
+              animationDuration: (flight.out ? 480 : 380) * p.intensity,
               animationFillMode: 'forwards',
               animationName: {
                 from: { ...at(flight.out ? 0 : 1), opacity: 1 },
-                '80%': { opacity: 1 },
+                '50%': { ...at(0.5, 24), opacity: 1 },
+                '85%': { opacity: 1 },
                 to: { ...at(flight.out ? 1 : 0), opacity: 0 },
               },
             }}
@@ -239,12 +247,16 @@ export function TableBoard({
   open,
   inspect,
   flight,
+  moment,
+  momentKey,
 }: {
   s: State;
   drop: (id: number, to: number) => void;
   open: (id: number) => void;
   inspect: () => void;
   flight?: Flight;
+  moment?: Moment;
+  momentKey: number;
 }) {
   const { t, move } = useDesign();
   const { list, excess } = pots(s);
@@ -263,42 +275,53 @@ export function TableBoard({
         accessibilityRole="button"
         accessibilityLabel="Pot details"
         onPress={inspect}
-        style={[center, { width: '48%', maxHeight: '42%', gap: 4 }]}
+        style={[center, { width: '48%', maxHeight: '42%', gap: 4, zIndex: moment ? 16 : 0 }]}
       >
-        <View style={[row, { gap: 6 }]}>
-          <Chip large />
-          <T one bold color={t.gold} size="lead" style={{ flexShrink: 1 }}>
-            {s.result ? 'Won' : 'Pot'} {handTotal(s)}
-          </T>
-          <T one size="micro" style={{ flexShrink: 1 }}>
-            Main {list[0]?.amount ?? 0}
-            {list.length > 1 ? ' + ' + (list.length - 1) + ' side' : ''}
-            {excess ? ' · ' + excess.amount + ' open' : ''}
-          </T>
-        </View>
-        <View style={[row, { gap: 5 }]}>
-          {Array.from({ length: 5 }, (_, i) =>
-            i < board[s.stage] ? (
-              <Card key={i} />
-            ) : (
-              <View
-                key={i}
-                style={{
-                  height: 30,
-                  width: 21,
-                  borderRadius: 4,
-                  borderColor: t.muted,
-                  opacity: 0.6,
-                  borderStyle: 'dashed',
-                  borderWidth: 1,
-                }}
-              />
-            ),
-          )}
-          <T one size="small" bold>
-            {board[s.stage]} / 5
-          </T>
-        </View>
+        {moment ? (
+          <TableMoment s={s} moment={moment} key={momentKey} />
+        ) : (
+          <>
+            <View style={[row, { gap: 6 }]}>
+              <Chip large />
+              <T one bold color={t.gold} size="lead" style={{ flexShrink: 1 }}>
+                {s.result ? 'Won' : 'Pot'} {handTotal(s)}
+              </T>
+              <T one size="micro" style={{ flexShrink: 1 }}>
+                Main {list[0]?.amount ?? 0}
+                {list.length > 1 ? ' + ' + (list.length - 1) + ' side' : ''}
+                {excess ? ' · ' + excess.amount + ' open' : ''}
+              </T>
+            </View>
+            <View style={[row, { gap: 5 }]}>
+              {Array.from({ length: 5 }, (_, i) =>
+                i < board[s.stage] ? (
+                  <Animated.View
+                    key={'revealed' + i}
+                    entering={move ? FadeInDown.duration(230).delay(i < 3 ? i * 80 : 0) : undefined}
+                  >
+                    <Card />
+                  </Animated.View>
+                ) : (
+                  <View
+                    key={i}
+                    style={{
+                      height: 30,
+                      width: 21,
+                      borderRadius: 4,
+                      borderColor: t.muted,
+                      opacity: 0.6,
+                      borderStyle: 'dashed',
+                      borderWidth: 1,
+                    }}
+                  />
+                ),
+              )}
+              <T one size="small" bold>
+                {board[s.stage]} / 5
+              </T>
+            </View>
+          </>
+        )}
       </Pressable>
     </Seating>
   );

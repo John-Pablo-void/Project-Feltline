@@ -2,12 +2,13 @@
   "expo": {
     "name": "FELTLINE",
     "slug": "feltline",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "scheme": "feltline",
     "orientation": "landscape",
     "backgroundColor": "#062820",
     "icon": "./assets/icon.png",
     "android": {
+      "versionCode": 2,
       "package": "com.johnpablovoid.feltline",
       "allowBackup": false,
       "blockedPermissions": [

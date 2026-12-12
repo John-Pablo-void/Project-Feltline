@@ -1,7 +1,10 @@
 import { View, ScrollView } from 'react-native';
 import { useState } from 'react';
+import { router } from 'expo-router';
+import Animated, { FadeInUp } from 'react-native-reanimated';
+import { BookOpen, Check, Trophy } from '@/components/icons';
 import { ranks, type State, type Action } from '@/engine/model';
-import { pots, split } from '@/engine/pots';
+import { pots, previewPot } from '@/engine/pots';
 import { Panel, T, Tag, Button } from '@/components/ui';
 import { row, grow, wrap, useDesign } from '@/theme';
 import { potName, category } from '@/storage/journal';
@@ -14,16 +17,19 @@ export function Showdown({
   act: (a: Action) => void;
   home: () => void;
 }) {
-  const { t } = useDesign();
+  const { t, move, p } = useDesign();
   const [selected, select] = useState(-1);
   const { list } = pots(s);
-  const winners = [...new Set(s.picks.flat())];
-  const target = winners.includes(selected) ? selected : winners[0];
+  const contenders = [...new Set(s.picks.flat())];
+  const target = contenders.includes(selected) ? selected : contenders[0];
   const done = s.players.filter((v) => v.stack).length === 1;
   const result = s.result;
   if (result)
     return (
-      <View style={[row, grow, { alignItems: 'stretch' }]}>
+      <Animated.View
+        entering={move ? FadeInUp.duration(320) : undefined}
+        style={[row, grow, { alignItems: 'stretch' }]}
+      >
         <View style={{ flex: 1, gap: 10 }}>
           <ScrollView contentContainerStyle={{ gap: 10 }}>
             <Tag>
@@ -57,7 +63,20 @@ export function Showdown({
           />
         </View>
         <Panel style={{ flex: 1.4 }}>
-          <Tag>Player · Received · Net · Stack</Tag>
+          <View style={row}>
+            {['Player', 'Received', 'Net', 'Stack'].map((title, i) => (
+              <T
+                key={title}
+                one
+                bold
+                size="micro"
+                color={t.gold}
+                style={{ flex: i === 0 ? 1.7 : 1, textTransform: 'uppercase', letterSpacing: 0.6 }}
+              >
+                {title}
+              </T>
+            ))}
+          </View>
           <ScrollView contentContainerStyle={{ gap: 12 }}>
             {s.players.map((q, id) => {
               const change = result.delta[id];
@@ -82,51 +101,78 @@ export function Showdown({
             })}
           </ScrollView>
         </Panel>
-      </View>
+      </Animated.View>
     );
+
+  const previews = list.map((pot, i) => previewPot(s, pot, i));
   return (
     <View style={[grow, row, { alignItems: 'stretch' }]}>
-      <View style={{ flex: 1.25, gap: 8 }}>
+      <View style={{ flex: 1.1, gap: 8 }}>
         <ScrollView contentContainerStyle={{ gap: 10 }}>
-          {list.map((pot, i) => (
-            <Panel key={i}>
-              <Tag>
-                {potName(i)} pot · {pot.amount} · Choose winners
-              </Tag>
-              <View style={wrap}>
-                {pot.eligible.map((id) => (
-                  <Button
-                    key={id}
-                    label={s.players[id].name}
-                    primary={s.picks[i].includes(id)}
-                    on={() => {
-                      act({ type: 'Pick', pot: i, id });
-                      select(id);
-                    }}
-                  />
-                ))}
-              </View>
-              {!!s.picks[i].length &&
-                split(pot, s.picks[i], s.dealer, s.players.length).map((pay) => (
-                  <T key={pay.id}>
-                    {s.players[pay.id].name} +{pay.amount} {category(s, pay.id)}
+          {list.map((pot, i) => {
+            const { payments, issue } = previews[i];
+            return (
+              <Panel key={i}>
+                <Tag>
+                  {potName(i)} pot · {pot.amount} · Select contenders
+                </Tag>
+                <View style={wrap}>
+                  {pot.eligible.map((id) => {
+                    const picked = s.picks[i].includes(id);
+                    return (
+                      <Button
+                        key={id}
+                        label={s.players[id].name}
+                        icon={picked ? Check : undefined}
+                        primary={picked}
+                        style={{ flexGrow: 1, maxWidth: '100%' }}
+                        on={() => {
+                          act({ type: 'Pick', pot: i, id });
+                          select(id);
+                        }}
+                      />
+                    );
+                  })}
+                </View>
+                {!!issue && (
+                  <T size="small" color={s.picks[i].length ? t.danger : t.muted}>
+                    {issue}
                   </T>
+                )}
+                {payments.map((pay) => (
+                  <View key={pay.id} style={row}>
+                    <Trophy size={18} color={t.gold} />
+                    <T bold color={t.gold} style={{ flexShrink: 1 }}>
+                      {s.players[pay.id].name} +{pay.amount}
+                      {category(s, pay.id) ? ' ' + category(s, pay.id) : ''}
+                    </T>
+                  </View>
                 ))}
-            </Panel>
-          ))}
+                {payments.length > 1 && (
+                  <T size="small" color={t.muted}>
+                    Split only for an exact tie. Check kickers and deselect any weaker hands.
+                  </T>
+                )}
+              </Panel>
+            );
+          })}
         </ScrollView>
         <Button
           primary
           label="Review awards"
-          disabled={s.picks.some((v) => !v.length)}
+          disabled={previews.some(({ issue }) => !!issue)}
           on={() => act({ type: 'Award' })}
         />
       </View>
-      <Panel style={grow}>
-        <Tag>Hand rankings · optional</Tag>
-        {!!winners.length && (
-          <ScrollView horizontal style={{ flexGrow: 0, minHeight: 46 }} contentContainerStyle={row}>
-            {winners.map((id) => (
+      <Panel style={{ ...grow, padding: 10, gap: 6 }}>
+        <Tag>Hand rankings</Tag>
+        {contenders.length ? (
+          <ScrollView
+            horizontal
+            style={{ flexGrow: 0, flexShrink: 0 }}
+            contentContainerStyle={{ ...row, paddingVertical: 3 }}
+          >
+            {contenders.map((id) => (
               <Button
                 key={id}
                 small
@@ -136,30 +182,32 @@ export function Showdown({
               />
             ))}
           </ScrollView>
+        ) : (
+          <T size="small" color={t.muted}>
+            Select a player to assign a hand.
+          </T>
         )}
-        <ScrollView contentContainerStyle={{ gap: 8 }}>
-          {ranks.map(([title, text], i) => (
-            <View key={title} style={{ gap: 2 }}>
-              {winners.length ? (
-                <Button
-                  small
-                  label={title}
-                  primary={s.categories[target] === i}
-                  on={() =>
-                    act({ type: 'Rank', rank: s.categories[target] === i ? -1 : i, id: target })
-                  }
-                />
-              ) : (
-                <T bold>
-                  {i + 1}. {title}
-                </T>
-              )}
-              <T size="small" color={t.muted}>
-                {text}
-              </T>
-            </View>
+        <ScrollView style={grow} contentContainerStyle={{ ...wrap, gap: 4, paddingVertical: 2 }}>
+          {ranks.map(([title], i) => (
+            <Button
+              key={title}
+              small
+              label={title}
+              style={{ width: '48%', flexGrow: 1, minHeight: 36 * p.scale }}
+              disabled={!contenders.length}
+              primary={s.categories[target] === i}
+              on={() =>
+                act({ type: 'Rank', rank: s.categories[target] === i ? -1 : i, id: target })
+              }
+            />
           ))}
         </ScrollView>
+        <Button
+          label="Hand guide"
+          icon={BookOpen}
+          small
+          on={() => router.push({ pathname: '/rulebook', params: { section: 'hands' } })}
+        />
       </Panel>
     </View>
   );

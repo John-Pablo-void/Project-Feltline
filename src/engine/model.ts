@@ -80,6 +80,11 @@ export type Action =
 export function assert(ok: unknown, reason: string): asserts ok {
   if (!ok) throw new Error(reason);
 }
+// Aim for about 100 big blinds per player, keeping a legal 1/2 minimum.
+export function suggestedBets(stack: number) {
+  const big = Math.max(2, Math.round(stack / 100));
+  return { small: Math.floor(big / 2), big, open: big };
+}
 export function validRules(r: Rules) {
   for (const key of ['stack', 'small', 'big', 'open', 'step', 'percent', 'every'] as const) {
     assert(

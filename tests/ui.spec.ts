@@ -2,6 +2,17 @@ import { test, expect, type Page } from '@playwright/test';
 function tap(page: Page) {
   return (name: string) => page.getByRole('button', { name, exact: true }).last().click();
 }
+async function roster(page: Page, n = 4) {
+  const press = tap(page);
+  await press('New Game');
+  for (let i = 2; i < n; i++) await press('Add player');
+}
+async function startTable(page: Page) {
+  const press = tap(page);
+  await press('Next · Seats');
+  await press('Next · Blinds');
+  await press('Start game');
+}
 async function record(page: Page) {
   return page.evaluate(() =>
     JSON.parse(
@@ -20,9 +31,9 @@ test('keypad, actual chip flight, resume and redo after restart, rename, export 
   page,
 }) => {
   const press = tap(page);
-  await press('New Game');
+  await roster(page);
   await page.getByLabel('Name 4').fill('Rae');
-  await press('Start game');
+  await startTable(page);
   await press('Raise');
   await press('Raise by');
   await press('5');
@@ -67,10 +78,12 @@ test('keypad, actual chip flight, resume and redo after restart, rename, export 
   await press('Delete forever');
   await expect(page.getByText(/No saved tables/)).toBeVisible();
 });
-test('drag swaps only visual positions during setup and play', async ({ page }) => {
+test('setup seats define clockwise action while live seat changes preserve the order', async ({
+  page,
+}) => {
   const press = tap(page);
-  await press('New Game');
-  await press('Seating');
+  await roster(page);
+  await press('Next · Seats');
   async function drag(from: string, to: string) {
     const a = await page.getByLabel(from, { exact: true }).boundingBox(),
       b = await page.getByLabel(to, { exact: true }).boundingBox();
@@ -81,10 +94,16 @@ test('drag swaps only visual positions during setup and play', async ({ page }) 
   }
   await drag('Seat 1 · Player 1', 'Seat 2 · Player 2');
   await expect(page.getByLabel('Seat 1 · Player 2')).toBeVisible();
+  await press('Next · Blinds');
   await press('Start game');
-  expect((await record(page)).setup.seats).toEqual([1, 0, 2, 3]);
+  const setup = (await record(page)).setup;
+  expect(setup.seats).toEqual([0, 1, 2, 3]);
+  expect(setup.players[0].name).toBe('Player 2');
+  await expect(page.getByLabel('Seat 2 · Player 1')).toContainText('SB');
   await drag('Seat 4 · Player 4', 'Seat 2 · Player 1');
   await expect(page.getByLabel('Seat 2 · Player 4')).toContainText('TURN');
+  await press('Call 10');
+  await expect(page.getByLabel('Seat 1 · Player 2')).toContainText('TURN');
   await press('Call 10');
   await expect(page.getByLabel('Seat 4 · Player 1')).toContainText('TURN');
 });
@@ -92,10 +111,9 @@ test('heads-up all-in runout, tie, rankings, confirmation and reversible award',
   page,
 }) => {
   const press = tap(page);
-  await press('New Game');
-  await press('Remove last');
-  await press('Remove last');
-  await press('Start game');
+  await roster(page, 2);
+  await expect(page.getByLabel('Name 3')).toHaveCount(0);
+  await startTable(page);
   for (const v of [
     'All-in',
     'Call 990',
@@ -153,9 +171,8 @@ for (const [width, height, cutout] of [
         content: 'body {padding: 0 ' + cutout + 'px 16px !important; box-sizing:border-box}',
       });
     const press = tap(page);
-    await press('New Game');
-    for (let i = 4; i < 10; i++) await press('Add player');
-    await press('Start game');
+    await roster(page, 10);
+    await startTable(page);
     await expect(page.getByLabel('Seat 10 · Player 10')).toBeVisible();
     const boxes = await page
       .locator('[aria-label^="Seat "], [aria-label="Pot details"], [aria-label="Call 10"]')
@@ -181,7 +198,9 @@ test('separate side-pot winners after a fold-through hand', async ({ page }) => 
   const press = tap(page);
   for (const label of [
     'New Game',
-    'Remove last',
+    'Add player',
+    'Next · Seats',
+    'Next · Blinds',
     'Start game',
     'Fold',
     'Fold',
@@ -216,11 +235,14 @@ test('colour, order, blind settings, offline handoff and confirmed action', asyn
     'Back',
     'Back',
     'New Game',
+    'Add player',
+    'Add player',
     'Colour 1',
     '#e69f00',
     'Use colour',
     'Down 1',
-    'Blinds',
+    'Next · Seats',
+    'Next · Blinds',
     'Fixed',
   ])
     await press(label);
@@ -244,8 +266,8 @@ test('failed save keeps the previous turn and branch until a successful retry', 
   page,
 }) => {
   const press = tap(page);
-  await press('New Game');
-  await press('Start game');
+  await roster(page);
+  await startTable(page);
   await press('Call 10');
   await press('Undo');
   const before = await record(page);
@@ -284,8 +306,8 @@ test('accessibility options survive reload and reduced motion skips chip flight'
   ])
     await page.getByTestId(label).locator('..').click();
   await page.goto('/');
-  await press('New Game');
-  await press('Start game');
+  await roster(page);
+  await startTable(page);
   const seat = page.getByLabel('Seat 2 · Player 2');
   await expect(seat.getByText('2', { exact: true })).toBeVisible();
   await press('Call 10');
@@ -300,4 +322,116 @@ test('accessibility options survive reload and reduced motion skips chip flight'
   await press('Back');
   await expect(seat.getByText('2', { exact: true })).toHaveCount(0);
   await expect(page.getByText('Pot 25', { exact: true })).toBeVisible();
+});
+test('stack suggestions fill real values, can be overridden and persist across steps', async ({
+  page,
+}) => {
+  const press = tap(page);
+  await roster(page, 2);
+  await expect(page.getByRole('button', { name: 'Start game' })).toHaveCount(0);
+  await press('Next · Seats');
+  await press('Next · Blinds');
+  await page.getByLabel('Starting chips', { exact: true }).fill('5000');
+  await expect(page.getByLabel('Small blind', { exact: true })).toHaveValue('25');
+  await expect(page.getByLabel('Big blind', { exact: true })).toHaveValue('50');
+  await expect(page.getByLabel('Min bet', { exact: true })).toHaveValue('50');
+  await page.getByLabel('Min bet', { exact: true }).fill('20');
+  await expect(page.getByLabel('Start game', { exact: true })).toBeDisabled();
+  await press('Use suggested');
+  await page.getByLabel('Min bet', { exact: true }).fill('75');
+  await press('Back');
+  await press('Next · Blinds');
+  await press('Start game');
+  expect((await record(page)).setup.rules).toMatchObject({
+    stack: 5000,
+    small: 25,
+    big: 50,
+    open: 75,
+  });
+  await expect(page.getByText('Pot 75', { exact: true })).toBeVisible();
+});
+test('light theme, table menu, all-in, hand guide and the 30-chip royal flush from hand 2', async ({
+  page,
+}) => {
+  const press = tap(page);
+  for (const name of ['Settings', 'Appearance', 'Light', 'Back', 'Back']) await press(name);
+  await roster(page);
+  await startTable(page);
+  await press('Menu');
+  const menu = page.getByTestId('table-menu');
+  await expect(menu).toBeVisible();
+  const bounds = await menu.boundingBox();
+  expect(bounds!.width).toBeGreaterThan(155);
+  expect(bounds!.width).toBeLessThan(235);
+  const items = await Promise.all(
+    ['Settings', 'Rulebook', 'History', 'Save and exit', 'Main menu', 'Resume'].map((v) =>
+      page.getByRole('button', { name: v, exact: true }).last().boundingBox(),
+    ),
+  );
+  for (let i = 1; i < items.length; i++) {
+    expect(items[i]!.y).toBeGreaterThan(items[i - 1]!.y);
+    expect(Math.abs(items[i]!.x - items[0]!.x)).toBeLessThan(6);
+  }
+  await page.setViewportSize({ width: 568, height: 320 });
+  await expect(page.getByRole('button', { name: 'Main menu', exact: true }).last()).toBeInViewport({
+    ratio: 0.99,
+  });
+  await expect(page.getByRole('button', { name: 'Resume', exact: true }).last()).toBeInViewport({
+    ratio: 0.99,
+  });
+  await page.setViewportSize({ width: 844, height: 390 });
+  await press('Resume');
+  for (const name of ['Fold', 'Fold', 'All-in']) await press(name);
+  await expect(page.getByTestId('moment-all-in')).toContainText('Player 2');
+  for (const name of [
+    'Call 990',
+    'Reveal Flop · 3 on board',
+    'Reveal Turn · 4 on board',
+    'Reveal River · 5 on board',
+    'Showdown',
+    'Player 2',
+    'Review awards',
+    'Distribute',
+  ])
+    await press(name);
+  await expect(page.getByTestId('moment-win')).toContainText('Player 2 wins');
+  await press('View summary');
+  await press('Next hand');
+  await expect(page.getByTestId('moment-deal')).toContainText('Hand 2');
+  await press('Call 10');
+  await press('Call 5');
+  for (let i = 0; i < 10; i++) await press('Check');
+  await press('Player 1');
+  await press('Full House');
+  await press('Player 2');
+  await expect(page.getByLabel('Review awards', { exact: true })).toBeDisabled();
+  await press('Straight');
+  await press('Player 4');
+  await press('Royal Flush');
+  await expect(page.getByText('Player 4 +30 Royal Flush')).toBeVisible();
+  await expect(page.getByText(/Three of a kind plus a pair/)).toHaveCount(0);
+  await press('Hand guide');
+  await expect(page.getByText('Comparing hands')).toBeVisible();
+  await expect(page.getByText(/A, K, Q, J, 10 of one suit/)).toBeVisible();
+  await press('Back');
+  await press('Review awards');
+  await expect(page.getByText('Main · Player 4 +30', { exact: true })).toBeVisible();
+  await press('Distribute');
+  await expect(page.getByTestId('moment-win')).toContainText('Player 4 wins');
+  await page.waitForTimeout(1000);
+  await expect(page.getByTestId('moment-win')).toBeVisible();
+  await expect(page.getByText('Next hand')).toBeVisible();
+  await expect(page.getByText('Player 4 +30', { exact: true })).toBeVisible();
+  await expect(page.getByText('1020', { exact: true })).toBeVisible();
+  await expect(page.getByText('1990', { exact: true })).toBeVisible();
+});
+test('rulebook tiles and topic search', async ({ page }) => {
+  const press = tap(page);
+  await press('Rulebook');
+  await press('Pots & ties');
+  await expect(page.getByText('Showdown and ties')).toBeVisible();
+  await press('Back');
+  await press('Hand rankings');
+  await page.getByLabel('Search rules and rankings').last().fill('royal');
+  await expect(page.getByText('1. Royal Flush')).toBeVisible();
 });

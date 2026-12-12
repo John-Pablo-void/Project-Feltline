@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { View, Pressable, ScrollView } from 'react-native';
 import { Check } from '@/components/icons';
 import { Host, Switch } from '@expo/ui';
-import { type Rules, validRules, levelAt } from '@/engine/model';
+import { type Rules, validRules, levelAt, suggestedBets } from '@/engine/model';
 import { accessible, palette, useDesign, row, wrap, grow, center } from '@/theme';
 import { T, Tag, Input, Button, Panel, Overlay } from './ui';
 export function Toggle({
@@ -120,11 +120,23 @@ export function ruleError(r: Rules) {
     return (e as Error).message;
   }
 }
-export function RulesForm({ r, set, n }: { r: Rules; set: (r: Rules) => void; n: number }) {
+export function RulesForm({
+  r,
+  set,
+  n,
+  suggest = false,
+}: {
+  r: Rules;
+  set: (r: Rules) => void;
+  n: number;
+  suggest?: boolean;
+}) {
   const { t } = useDesign();
   const [page, go] = useState(0);
   const err = ruleError(r);
-  function field(k: Exclude<keyof Rules, 'mode' | 'rotate'>, label: string) {
+  const values = suggestedBets(r.stack);
+  const automatic = r.big === values.big && r.small === values.small && r.open === values.open;
+  function field(k: Exclude<keyof Rules, 'mode' | 'rotate'>, label: string, top = false) {
     return (
       <Input
         label={label}
@@ -132,93 +144,119 @@ export function RulesForm({ r, set, n }: { r: Rules; set: (r: Rules) => void; n:
         set={(s) => {
           if (/^\d*$/.test(s)) {
             go(0);
-            set({ ...r, [k]: Number(s) });
+            const value = Number(s);
+            if (suggest && k === 'stack' && value >= 2 && value <= 1000000) {
+              set({ ...r, stack: value, ...suggestedBets(value) });
+            } else {
+              set({ ...r, [k]: value });
+            }
           }
         }}
         max={7}
         numeric
-        style={{ flexGrow: 1, minWidth: 132 }}
+        style={top ? { flex: 1, minWidth: 106 } : { flexGrow: 1, minWidth: 132 }}
       />
     );
   }
   const last = err ? 0 : levelAt(r, n, Number.MAX_SAFE_INTEGER).level;
   const offset = Math.min(page, Math.max(0, Math.floor((last - 1) / 8) * 8));
   return (
-    <Panel>
-      <Tag>Starting values</Tag>
-      <View style={wrap}>
-        {field('stack', 'Chips per player')}
-        {field('small', 'Small blind')}
-        {field('big', 'Big blind')}
-        {field('open', 'Minimum opening')}
-      </View>
-      <Toggle label="Rotate dealer" value={r.rotate} set={(rotate) => set({ ...r, rotate })} />
-      <Tag>Blind progression</Tag>
-      <Choices
-        options={['Off', 'Fixed', 'Multiplier'] as const}
-        value={r.mode}
-        set={(mode) => {
-          go(0);
-          set({
-            ...r,
-            mode,
-            step: r.step || 5,
-            every: r.every || 10,
-            percent: r.percent >= 101 && r.percent <= 1000 ? r.percent : 200,
-          });
-        }}
-      />
-      {r.mode !== 'Off' && (
+    <>
+      <Panel style={{ borderColor: t.gold, borderWidth: 2, padding: 12, gap: 8 }}>
+        <Tag>Starting chips & blinds</Tag>
         <View style={wrap}>
-          {field('every', 'Hands per level')}
-          {r.mode === 'Fixed'
-            ? field('step', 'Add to SB (BB adds twice this)')
-            : field('percent', 'Next level % (150 = ×1.5)')}
+          {field('stack', 'Starting chips', true)}
+          {field('small', 'Small blind', true)}
+          {field('big', 'Big blind', true)}
+          {field('open', 'Min bet', true)}
         </View>
-      )}
-      {!!err ? (
-        <T color={t.danger}>{err}</T>
-      ) : (
-        <>
-          <Tag>
-            Blind schedule · {last} {last === 1 ? 'level' : 'levels'}
-          </Tag>
-          <View style={wrap}>
-            {Array.from({ length: Math.min(8, last - offset) }, (_, j) => {
-              const hand = (offset + j) * r.every + 1;
-              const l = levelAt(r, n, hand);
-              return (
-                <View
-                  key={hand}
-                  style={{
-                    padding: 10,
-                    backgroundColor: t.bg,
-                    borderRadius: t.radius,
-                    minWidth: 112,
-                    flexGrow: 1,
-                  }}
-                >
-                  <T color={t.muted} size="small">
-                    Hand {hand}
-                  </T>
-                  <T bold>
-                    {l.small} / {l.big}
-                  </T>
-                </View>
-              );
-            })}
+        {suggest && r.stack >= 2 && r.stack <= 1000000 && (
+          <View style={row}>
+            <T size="small" color={t.muted} style={grow}>
+              Suggested · SB {values.small} BB {values.big} Min {values.open}
+              {automatic ? '    ·    Applied' : ''}
+            </T>
+            {!automatic && (
+              <Button
+                small
+                label="Use suggested"
+                on={() => {
+                  go(0);
+                  set({ ...r, ...values });
+                }}
+              />
+            )}
           </View>
-          {last > 8 && (
-            <View style={row}>
-              <Button label="Earlier" disabled={!offset} on={() => go(offset - 8)} />
-              <Button label="Later" disabled={offset + 8 >= last} on={() => go(offset + 8)} />
+        )}
+        {!!err && <T color={t.danger}>{err}</T>}
+      </Panel>
+      <Panel>
+        <Toggle label="Rotate dealer" value={r.rotate} set={(rotate) => set({ ...r, rotate })} />
+        <Tag>Blind progression</Tag>
+        <Choices
+          options={['Off', 'Fixed', 'Multiplier'] as const}
+          value={r.mode}
+          set={(mode) => {
+            go(0);
+            set({
+              ...r,
+              mode,
+              step: r.step || 5,
+              every: r.every || 10,
+              percent: r.percent >= 101 && r.percent <= 1000 ? r.percent : 200,
+            });
+          }}
+        />
+        {r.mode !== 'Off' && (
+          <View style={wrap}>
+            {field('every', 'Hands per level')}
+            {r.mode === 'Fixed'
+              ? field('step', 'Add to SB (BB adds twice this)')
+              : field('percent', 'Next level % (150 = ×1.5)')}
+          </View>
+        )}
+        {!err && (
+          <>
+            <Tag>
+              Blind schedule · {last} {last === 1 ? 'level' : 'levels'}
+            </Tag>
+            <View style={wrap}>
+              {Array.from({ length: Math.min(8, last - offset) }, (_, j) => {
+                const hand = (offset + j) * r.every + 1;
+                const l = levelAt(r, n, hand);
+                return (
+                  <View
+                    key={hand}
+                    style={{
+                      padding: 10,
+                      backgroundColor: t.bg,
+                      borderRadius: t.radius,
+                      minWidth: 112,
+                      flexGrow: 1,
+                    }}
+                  >
+                    <T color={t.muted} size="small">
+                      Hand {hand}
+                    </T>
+                    <T bold>
+                      {l.small} / {l.big}
+                    </T>
+                  </View>
+                );
+              })}
             </View>
-          )}
-          <T size="small" color={t.muted}>
-            Final level repeats. Post-flop minimum rises with the big blind.
-          </T>
-        </>
-      )}
-    </Panel>
+            {last > 8 && (
+              <View style={row}>
+                <Button label="Earlier" disabled={!offset} on={() => go(offset - 8)} />
+                <Button label="Later" disabled={offset + 8 >= last} on={() => go(offset + 8)} />
+              </View>
+            )}
+            <T size="small" color={t.muted}>
+              Final level repeats. Post-flop minimum rises with the big blind.
+            </T>
+          </>
+        )}
+      </Panel>
+    </>
   );
 }

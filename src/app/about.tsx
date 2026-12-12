@@ -14,7 +14,7 @@ export default function About() {
           style={{ width: '38%', height: 195 }}
         />
         <Panel style={grow}>
-          <Tag>Feltline · 1.0</Tag>
+          <Tag>Feltline · 1.1</Tag>
           <T bold size="lead">
             Texas Hold’em Table Manager
           </T>

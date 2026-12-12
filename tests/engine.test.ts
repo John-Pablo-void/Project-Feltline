@@ -1,7 +1,14 @@
 import test from 'node:test';
 import { strict as a } from 'node:assert';
 import { start, apply, status } from '../src/engine/game';
-import { standard, levelAt, type State, type Action } from '../src/engine/model';
+import {
+  standard,
+  levelAt,
+  suggestedBets,
+  validRules,
+  type State,
+  type Action,
+} from '../src/engine/model';
 import { conserve, pots, split } from '../src/engine/pots';
 import { legal, quote } from '../src/engine/betting';
 
@@ -247,4 +254,59 @@ test('minimum open over a short post-flop all-in and locked out checkers', () =>
   s = play(s, 'Call', 'Call');
   a.equal(s.stage, 2);
   a.equal(legal(s).min, 10);
+});
+
+const rank = (id: number, rank: number): Action => ({ type: 'Rank', id, rank });
+
+test('the 30-chip pot goes to the royal flush ahead of a full house and straight', () => {
+  let s = play(start(setup(3)), 'Call', 'Call', 'Check');
+  for (let i = 0; i < 9; i++) s = play(s, 'Check');
+  s = play(s, pick(0, 0), rank(0, 3), pick(0, 1), rank(1, 5), pick(0, 2), rank(2, 0));
+  const result = play(s, 'Award');
+  a.deepEqual(result.result?.won, [0, 0, 30]);
+  a.deepEqual(result.result?.delta, [-10, -10, 20]);
+  a.deepEqual(play(s, rank(2, 6), 'Award').result?.won, [30, 0, 0]);
+  a.deepEqual(play(s, rank(2, 3), 'Award').result?.won, [15, 0, 15]);
+  a.throws(() => play(s, rank(0, -1), 'Award'), /rank/i);
+});
+
+test('ranked players compete independently in each pot and weaker picks get no chips', () => {
+  let s = play(
+    stacks([80, 120, 100]),
+    'All-in',
+    'All-in',
+    'Call',
+    'Reveal',
+    'Reveal',
+    'Reveal',
+    'Reveal',
+  );
+  s = play(
+    s,
+    pick(0, 0),
+    pick(0, 1),
+    pick(0, 2),
+    pick(1, 1),
+    pick(1, 2),
+    rank(0, 1),
+    rank(1, 5),
+    rank(2, 3),
+  );
+  a.deepEqual(play(s, 'Award').result?.won, [240, 0, 40]);
+  a.deepEqual(play(s, rank(1, 3), 'Award').result?.won, [240, 20, 20]);
+});
+
+test('stack suggestions produce legal whole-chip blinds from the minimum to the largest buy-in', () => {
+  for (const [stack, small, big] of [
+    [2, 1, 2],
+    [249, 1, 2],
+    [250, 1, 3],
+    [1000, 5, 10],
+    [5000, 25, 50],
+    [1000000, 5000, 10000],
+  ]) {
+    const bets = suggestedBets(stack);
+    a.deepEqual(bets, { small, big, open: big });
+    validRules({ ...standard, stack, ...bets });
+  }
 });

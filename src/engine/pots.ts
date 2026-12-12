@@ -38,8 +38,29 @@ export function split(pot: Pot, ids: number[], dealer: number, n: number) {
     .sort((a, b) => position(a) - position(b))
     .map((id, i) => ({ id, amount: share + (i < odd ? 1 : 0) }));
 }
+// A pot can be settled manually, or by comparing every selected player's category.
+// Lower rank indices are stronger. Within one category the dealer checks real kickers.
+export function previewPot(s: State, pot: Pot, index: number) {
+  const ids = s.picks[index];
+  if (!ids?.length) return { payments: [], issue: 'Select at least one player.' };
+  assert(
+    ids.every((id) => pot.eligible.includes(id)),
+    'Ineligible player.',
+  );
+  const ranked = ids.filter((id) => s.categories[id] !== undefined);
+  if (ranked.length && ranked.length !== ids.length) {
+    return { payments: [], issue: 'Rank every selected player or clear all ranks.' };
+  }
+  const best = Math.min(...ranked.map((id) => s.categories[id]));
+  const winners = ranked.length ? ranked.filter((id) => s.categories[id] === best) : ids;
+  return { payments: split(pot, winners, s.dealer, s.players.length), issue: '' };
+}
 export function allocation(s: State) {
-  return pots(s).list.map((p, i) => split(p, s.picks[i], s.dealer, s.players.length));
+  return pots(s).list.map((pot, i) => {
+    const { payments, issue } = previewPot(s, pot, i);
+    assert(!issue, issue);
+    return payments;
+  });
 }
 export function conserve(s: State) {
   let chips = committed(s);

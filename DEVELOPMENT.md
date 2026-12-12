@@ -1,5 +1,28 @@
 # Feltline development log
 
+## 1.1.0 · Setup, showdown and table feedback
+
+The three setup steps start with two players. Before the first deal, the numbered seats define the clockwise roster. After the deal, a display swap leaves the roster untouched. Editing starting chips applies the proposed small blind, big blind and minimum opening bet to the actual rules. All three remain editable.
+
+The showdown screen, confirmation and payout use the same per-pot calculation. A selected group must have categories for everyone or for nobody. Only the strongest category receives chips in a ranked group. The dealer still compares cards and kickers for hands in the same category. A new marker on each distribution event distinguishes rank-aware payments from 1.0 payments. Replay and export both preserve completed 1.0 awards.
+
+The vertical menu uses about a quarter of the landscape width, with a wider minimum on small phones and a height capped by the available screen. The winner stays at the table for 2.7 seconds at default settings. A tap can skip ahead. The deal, blind changes, chip transfers, all-in and payout effects respect motion preferences. The searchable rulebook has six sections, and the hand guide opens directly from showdown.
+
+### Verification
+
+- TypeScript, ESLint, `git diff --check` and 21 Node tests passed. Coverage includes category ordering, equal ranks, side pots, incomplete rankings, suggestion limits, saves and SQLite replay.
+- Exported production web assets and passed 15 browser tests. A three-way pot with a royal flush, full house and straight paid 30 chips to the royal flush. Tested that changing starting chips to 5,000 applies 25/50 blinds and a 50 minimum, and that a manual 75 minimum persists. Reviewed Light theme captures at 888×400 and 568×320.
+- Reopened a simulated 1.0 browser save with the three-way split. Verified the old 10/10/10 split before undo, then awarded the full 30 to the royal flush. Checked the saved balances and journal after reopening through Saved Games.
+- Expo exported both Hermes bundles. Android bundled 2,048 modules and iOS bundled 2,066 modules. Physical device, native gesture, audio and iOS signing checks remain open.
+
+### Android preview
+
+Gradle assembled the ARM64 release in 7 minutes 42 seconds with R8 and lintVitalRelease enabled. The APK uses package `com.johnpablovoid.feltline`, version 1.1.0, version code 2, minimum API 24 and target API 36. It retains the 1.0 preview certificate with SHA-256 `23bb720607542b3e3c8cd0f313c52660fdaae8eec9bc00bd66cc1e025f2b65bf`. The signing key stays outside the repository and source archive.
+
+`FELTLINE-1.1-arm64.apk` is 38,711,250 bytes. SHA-256 is `a44ab8cd5b0180f4caabd9d46a45f68f4a2a8985b6073fcea7aa356014ec6fc5`. Android apksigner verified v2 and v3 signatures. ZIP integrity and 16 KB alignment checks passed, including ELF load segment alignment for 27 native libraries. All 1,213 entries outside META-INF matched Gradle’s output, including the updated Hermes bundle.
+
+## 1.0.0 · Original delivery
+
 **Stage 13 · Signed Android preview delivered.** The local ARM64 release build, automated checks, browser review and both mobile JavaScript exports are complete. Native device validation remains open. See [README.md](README.md) for reproduction, installation and the rules used by the engine.
 
 ## 01 · Workspace and toolchain

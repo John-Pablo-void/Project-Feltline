@@ -101,3 +101,25 @@ test('journal covers active branch only and exports actual balances and returns'
   a.match(report, /B · won 10 · net \+5 · stack 1005/);
   a.doesNotMatch(journal({ ...g.record, cursor: 0 }).text, /won/);
 });
+
+test('1.0 awards keep their original stacks while replacing an undone award uses hand strength', async () => {
+  const { journal } = await import('../src/storage/journal');
+  const events: Action[] = [
+    { type: 'Call' },
+    ...Array.from({ length: 7 }, () => ({ type: 'Check' }) as const),
+    { type: 'Pick', pot: 0, id: 0 },
+    { type: 'Pick', pot: 0, id: 1 },
+    { type: 'Rank', id: 0, rank: 0 },
+    { type: 'Rank', id: 1, rank: 5 },
+    { type: 'Award' },
+  ];
+  const past = { ...record, events, cursor: events.length };
+  const old = replay(engine, past);
+  a.deepEqual(old.state.result?.won, [10, 10]);
+  a.deepEqual(old.state.categories, { 0: 0, 1: 5 });
+  a.match(journal(past).text, /Main split/);
+  const updated = advance(engine, replay(engine, past, past.cursor - 1), { type: 'Award' });
+  a.deepEqual(updated.state.result?.won, [20, 0]);
+  a.deepEqual(replay(engine, updated.record).state, updated.state);
+  a.match(journal(updated.record).text, /Main · A \+20/);
+});

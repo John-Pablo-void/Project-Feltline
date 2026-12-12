@@ -4,9 +4,10 @@ import { router, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { Menu, Undo2, Redo2 } from '@/components/icons';
 import { selectionAsync } from 'expo-haptics';
 import { useAudioPlayer } from 'expo-audio';
-import Animated from 'react-native-reanimated';
+import { TableMenu } from '@/screens/table-menu';
+import type { Moment } from '@/screens/table-moment';
 import { Surface, T, Overlay, Button, Page, Tag } from '@/components/ui';
-import { useDesign, row, grow, wrap, center } from '@/theme';
+import { useDesign, row, grow } from '@/theme';
 import { type Action, streets } from '@/engine/model';
 import { engine } from '@/engine/game';
 import { allocation } from '@/engine/pots';
@@ -39,7 +40,7 @@ export default function Table() {
   return <Session initial={initial} />;
 }
 function Session({ initial }: { initial: Game }) {
-  const { t, p, move, arcade } = useDesign();
+  const { t, p, move } = useDesign();
   const [g, set] = useState(initial);
   const { state: s, record: r } = g;
   const [panel, show] = useState<'menu' | 'key' | 'handoff' | number | null>(
@@ -48,25 +49,30 @@ function Session({ initial }: { initial: Game }) {
   const [pending, ask] = useState<Action>();
   const [error, fail] = useState('');
   const [flight, fly] = useState<Flight>();
-  const [notice, announce] = useState('');
+  const [moment, announce] = useState<Moment>();
   const sound = useAudioPlayer(require('../../assets/chip.wav'));
   useEffect(() => {
     if (!flight) return;
-    const timer = setTimeout(() => fly(undefined), 300 * p.intensity);
+    const timer = setTimeout(() => fly(undefined), (flight.out ? 760 : 420) * p.intensity);
     return () => clearTimeout(timer);
   }, [flight, p.intensity]);
   useEffect(() => {
-    if (!notice) return;
-    const timer = setTimeout(() => announce(''), p.duration);
+    if (!moment || panel !== null || pending) return;
+    const duration =
+      moment.kind === 'win'
+        ? Math.max(2600, p.duration + 1200)
+        : moment.kind === 'deal'
+          ? Math.min(1150, p.duration)
+          : p.duration;
+    const timer = setTimeout(() => announce(undefined), duration);
     return () => clearTimeout(timer);
-  }, [notice, p.duration]);
+  }, [moment, p.duration, panel, pending]);
   useFocusEffect(
     useCallback(() => {
       const back = BackHandler.addEventListener('hardwareBackPress', () => {
         if (error) fail('');
         else if (pending) ask(undefined);
         else if (panel === null) show('menu');
-        else if (panel === 'menu') return false;
         else show(null);
         return true;
       });
@@ -94,7 +100,7 @@ function Session({ initial }: { initial: Game }) {
       ask(undefined);
       show(null);
       fly(undefined);
-      announce('');
+      announce(undefined);
       const ns = next.state;
       if (typeof item === 'number') return;
       if (p.haptics) selectionAsync().catch(() => {});
@@ -114,16 +120,15 @@ function Session({ initial }: { initial: Game }) {
             .then(() => sound.play())
             .catch(() => {});
       }
-      if (win)
-        announce(
-          ns.players.some((q) => !q.stack && !q.out)
-            ? 'ELIMINATED!'
-            : ns.result?.uncontested
-              ? 'WINNER!'
-              : 'HAND COMPLETE!',
-        );
-      else if (ns.level > s.level) announce('NEW BLINDS!');
-      else if (item.type === 'Next') announce('AGAIN!');
+      if (win) announce({ kind: 'win' });
+      else if (wager && (item.type === 'All-in' || ns.players[s.actor].stack === 0)) {
+        announce({
+          kind: 'all-in',
+          name: s.players[s.actor].name,
+          chips: ns.players[s.actor].total,
+        });
+      } else if (ns.level > s.level) announce({ kind: 'blinds' });
+      else if (item.type === 'Next') announce({ kind: 'deal' });
     } catch (e) {
       fail(String(e));
     }
@@ -144,7 +149,8 @@ function Session({ initial }: { initial: Game }) {
       />
     </>
   );
-  const review = (s.result || s.stage === 4) && !flight?.out;
+  const celebrating = moment?.kind === 'win';
+  const review = (s.result || s.stage === 4) && !celebrating;
   const who = s.players[s.actor];
   return (
     <Surface style={{ padding: 8, gap: 5 }}>
@@ -175,49 +181,37 @@ function Session({ initial }: { initial: Game }) {
           <TableBoard
             s={s}
             flight={flight}
+            moment={moment}
+            momentKey={r.edited}
             inspect={() => show(-1)}
             open={show}
-            drop={(id, slot) => perform({ type: 'Seat', id, slot })}
+            drop={(id, slot) => {
+              if (!s.result) perform({ type: 'Seat', id, slot });
+            }}
           />
-          {!s.result && <Bar s={s} act={perform} keypad={() => show('key')} />}
+          {celebrating ? (
+            <Button
+              label="View summary"
+              on={() => {
+                announce(undefined);
+                fly(undefined);
+              }}
+            />
+          ) : (
+            !s.result && <Bar s={s} act={perform} keypad={() => show('key')} />
+          )}
         </>
       )}
       {panel === 'key' && <Keypad s={s} close={close} act={perform} />}
       {typeof panel === 'number' && <Details s={s} id={panel} close={close} />}
       {panel === 'menu' && (
-        <Overlay>
-          <Tag>Table menu · Autosaved</Tag>
-          <ScrollView contentContainerStyle={wrap}>
-            <Button label="Resume" primary on={close} />
-            <Button label="Undo" disabled={!r.cursor} on={undo} />
-            <Button label="Redo" disabled={r.cursor === r.events.length} on={redo} />
-            <Button
-              label="Settings"
-              on={() => {
-                close();
-                router.push({ pathname: '/settings', params: { inGame: 'yes' } });
-              }}
-            />
-            {p.rules && (
-              <Button
-                label="Rulebook"
-                on={() => {
-                  close();
-                  router.push('/rulebook');
-                }}
-              />
-            )}
-            <Button
-              label="History"
-              on={() => {
-                close();
-                router.push({ pathname: '/history', params: { id: r.id } });
-              }}
-            />
-            <Button label="Save and exit" on={home} />
-            <Button label="Main menu" on={home} />
-          </ScrollView>
-        </Overlay>
+        <TableMenu
+          id={r.id}
+          home={home}
+          close={close}
+          undo={r.cursor ? undo : undefined}
+          redo={r.cursor < r.events.length ? redo : undefined}
+        />
       )}
       {panel === 'handoff' && who && (
         <Overlay>
@@ -236,6 +230,11 @@ function Session({ initial }: { initial: Game }) {
               : pending.type + ' · ' + (who?.name ?? 'Hand ' + s.hand)}
           </Tag>
           <ScrollView contentContainerStyle={{ gap: 8 }}>
+            {pending.type === 'Award' && allocation(s).some((pot) => pot.length > 1) && (
+              <T bold color={t.gold}>
+                Confirm that split winners tie on all five cards.
+              </T>
+            )}
             {pending.type === 'Award' ? (
               allocation(s).map((awards, i) => (
                 <T key={i}>
@@ -262,61 +261,6 @@ function Session({ initial }: { initial: Game }) {
             />
           </View>
         </Overlay>
-      )}
-      {!!notice && (
-        <View pointerEvents="none" style={{ position: 'absolute', inset: 0, ...center }}>
-          <Animated.View
-            style={{
-              ...center,
-              paddingHorizontal: 22,
-              paddingVertical: 9,
-              borderRadius: t.radius,
-              backgroundColor: t.gold,
-              boxShadow: t.shadow,
-              animationDuration: 260 * p.intensity,
-              animationName: move
-                ? {
-                    from: {
-                      opacity: 0.2,
-                      transform: [{ scale: 0.8 }, { rotate: arcade ? '-12deg' : '0deg' }],
-                    },
-                    to: { opacity: 1, transform: [{ scale: 1 }, { rotate: '0deg' }] },
-                  }
-                : undefined,
-            }}
-          >
-            <T bold title size={arcade ? 32 : 22} color={t.dark}>
-              {notice}
-            </T>
-            {arcade &&
-              p.particles &&
-              move &&
-              Array.from({ length: 12 }, (_, i) => (
-                <Animated.View
-                  key={i}
-                  style={{
-                    position: 'absolute',
-                    backgroundColor: i % 2 ? t.big : t.small,
-                    width: 7,
-                    height: 7,
-                    animationDuration: 600 * p.intensity,
-                    animationFillMode: 'forwards',
-                    animationName: {
-                      from: { opacity: 1 },
-                      to: {
-                        opacity: 0,
-                        transform: [
-                          { translateX: 200 * Math.cos((i * Math.PI) / 6) },
-                          { translateY: 120 * Math.sin((i * Math.PI) / 6) },
-                          { rotate: '90deg' },
-                        ],
-                      },
-                    },
-                  }}
-                />
-              ))}
-          </Animated.View>
-        </View>
       )}
       {!!error && (
         <Overlay>

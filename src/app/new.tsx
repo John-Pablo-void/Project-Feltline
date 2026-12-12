@@ -1,53 +1,84 @@
-import { useState } from 'react';
-import { View, Pressable, ScrollView } from 'react-native';
-import { router } from 'expo-router';
-import { ArrowUp, ArrowDown, Minus, Plus, Trash2 } from '@/components/icons';
+import { useState, useCallback } from 'react';
+import {
+  BackHandler,
+  View,
+  Pressable,
+  ScrollView,
+  useWindowDimensions,
+  Keyboard,
+} from 'react-native';
+import Animated, { FadeInRight } from 'react-native-reanimated';
+import { router, useFocusEffect } from 'expo-router';
+import { ArrowUp, ArrowDown, Minus, Plus, Trash2, ChevronRight, Check } from '@/components/icons';
 import { Button, Page, Panel, T, Tag, Input } from '@/components/ui';
-import { Colour, RulesForm } from '@/components/forms';
+import { Colour, RulesForm, ruleError } from '@/components/forms';
 import { Seating } from '@/components/seating';
 import { row, grow, wrap, accessible, useDesign, center } from '@/theme';
 import { swap, first, validate } from '@/engine/model';
 import { start } from '@/engine/game';
-import { useSettings, disk } from '@/storage/preferences';
+import { disk, useSettings } from '@/storage/preferences';
+
+const steps = ['Players', 'Seats', 'Blinds'];
 export default function NewGame() {
-  const { prefs } = useSettings(),
-    { p, t } = useDesign();
-  const colors = p.accessible ? accessible : prefs.colors;
+  const { t, move } = useDesign();
+  const { prefs: p } = useSettings();
+  const { width } = useWindowDimensions();
+  const colors = p.accessible ? accessible : p.colors;
   const make = (i: number) => ({ name: 'Player ' + (i + 1), color: colors[i] });
-  const [players, list] = useState(() => [0, 1, 2, 3].map(make));
-  const [seats, arrange] = useState([0, 1, 2, 3]);
+  const [players, list] = useState(() => [0, 1].map(make));
   const [dealer, button] = useState(0),
-    [rules, setRules] = useState(prefs.ruleset);
+    [rules, setRules] = useState(p.ruleset);
   const [name, rename] = useState('Home game'),
-    [tab, show] = useState('Players'),
+    [step, show] = useState(0),
     [picker, pick] = useState(-1),
     [error, fail] = useState('');
   const n = players.length;
-  const c = { players, seats, rules, dealer };
+  // Setup is clockwise. Freeze this roster at deal time, then track display swaps separately.
+  const seats = players.map((_, i) => i);
+  const setup = { players, seats, rules, dealer };
   let issue = '';
   try {
-    validate(c);
+    validate({ ...setup, rules: p.ruleset });
     if (!name.trim()) issue = 'Name this table.';
   } catch (e) {
     issue = (e as Error).message;
   }
   function remove(i: number) {
     list(players.filter((_, k) => k !== i));
-    arrange(seats.filter((id) => id !== i).map((id) => (id > i ? id - 1 : id)));
     button(dealer === i ? 0 : dealer > i ? dealer - 1 : dealer);
   }
-  function move(i: number, j: number) {
-    const change = (k: number) => (k === i ? j : k === j ? i : k);
-    list(players.map((_, k) => players[change(k)]));
-    arrange(seats.map(change));
-    button(change(dealer));
+  function rearrange(id: number, slot: number) {
+    list(swap(seats, id, slot).map((i) => players[i]));
   }
+  function add() {
+    const player = make(n);
+    for (let i = n + 1; players.some((q) => q.name === player.name); i++)
+      player.name = 'Player ' + i;
+    player.color = colors.find((color) => !players.some((q) => q.color === color)) ?? colors[n];
+    list([...players, player]);
+  }
+  function changeStep(next: number) {
+    Keyboard.dismiss();
+    fail('');
+    show(next);
+  }
+  useFocusEffect(
+    useCallback(() => {
+      const listener = BackHandler.addEventListener('hardwareBackPress', () => {
+        if (picker >= 0) pick(-1);
+        else if (step > 0) changeStep(step - 1);
+        else return false;
+        return true;
+      });
+      return () => listener.remove();
+    }, [picker, step]),
+  );
   function create() {
     try {
-      start(c);
+      start(setup);
       const edited = Date.now(),
         id = edited.toString(36);
-      disk.save({ id, name: name.trim(), version: 1, edited, setup: c, events: [], cursor: 0 });
+      disk.save({ id, name: name.trim(), version: 1, edited, setup, events: [], cursor: 0 });
       router.replace({ pathname: '/table', params: { id } });
     } catch (e) {
       fail(String(e));
@@ -55,78 +86,90 @@ export default function NewGame() {
   }
   return (
     <Page
-      title="New Game"
+      title={width >= 700 ? 'New Game' : steps[step]}
       scroll={false}
-      tools={<Button label="Start game" primary disabled={!!issue} on={create} />}
-    >
-      <View style={row}>
-        {['Players', 'Blinds', 'Seating'].map((v) => (
-          <Button key={v} label={v} small primary={tab === v} on={() => show(v)} />
-        ))}
-        <View style={grow} />
-        {tab === 'Players' && (
-          <>
-            <Button
-              small
-              label="Remove last"
-              only
-              icon={Minus}
-              disabled={n === 2}
-              on={() => remove(n - 1)}
-            />
-            <T bold>{n}</T>
-            <Button
-              small
-              only
-              label="Add player"
-              icon={Plus}
-              disabled={n === 10}
-              on={() => {
-                const player = make(n);
-                for (let i = n + 1; players.some((q) => q.name === player.name); i++)
-                  player.name = 'Player ' + i;
-                player.color =
-                  colors.find((color) => !players.some((q) => q.color === color)) ?? colors[n];
-                list([...players, player]);
-                arrange([...seats, n]);
-              }}
-            />
-          </>
-        )}
-      </View>
-      {!!(issue || error) && <T color={t.danger}>{error || issue}</T>}
-      {tab === 'Seating' ? (
-        <Seating
-          seats={seats}
-          players={players}
-          open={pick}
-          drop={(i, j) => arrange(swap(seats, i, j))}
-        >
-          <View style={[center, { width: '45%' }]}>
-            <T bold one>
-              Drag to swap seats
-            </T>
-            <T size="small" one>
-              Turn order stays fixed
-            </T>
-          </View>
-        </Seating>
-      ) : (
-        <ScrollView
-          key={tab}
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ gap: 10, paddingBottom: 24 }}
-        >
-          {tab === 'Players' ? (
-            <>
-              <Input label="Table name" max={32} value={name} set={rename} />
-              <Tag>Turn order · tap a colour to edit</Tag>
-              {new Set(players.map((q) => q.color.toLowerCase())).size < n && (
-                <T color={t.danger}>
-                  Some players share a colour. Choose distinct colours or enable numbered
-                  indicators.
+      back={step ? () => changeStep(step - 1) : undefined}
+      tools={
+        <View style={row}>
+          {steps.map((label, i) => (
+            <View key={label} style={[row, { gap: 5 }]}>
+              <View
+                style={[
+                  center,
+                  {
+                    width: 25,
+                    height: 25,
+                    borderRadius: 14,
+                    backgroundColor: i <= step ? t.gold : t.surface,
+                    borderWidth: 1,
+                    borderColor: i <= step ? t.gold : t.edge,
+                  },
+                ]}
+              >
+                {i < step ? (
+                  <Check size={15} color={t.dark} />
+                ) : (
+                  <T bold size="small" color={i === step ? t.dark : t.muted}>
+                    {i + 1}
+                  </T>
+                )}
+              </View>
+              {width >= 700 && (
+                <T size="small" bold color={step === i ? t.gold : t.muted}>
+                  {label}
                 </T>
               )}
+              {i < 2 && (
+                <View
+                  style={{
+                    width: width >= 800 ? 22 : 8,
+                    height: 2,
+                    backgroundColor: i < step ? t.gold : t.edge,
+                  }}
+                />
+              )}
+            </View>
+          ))}
+          <Button
+            label={step === 2 ? 'Start game' : 'Next · ' + steps[step + 1]}
+            primary
+            icon={step === 2 ? Check : ChevronRight}
+            disabled={!!issue || (step === 2 && !!ruleError(rules))}
+            on={() => (step === 2 ? create() : changeStep(step + 1))}
+          />
+        </View>
+      }
+    >
+      {!!(issue || error) && <T color={t.danger}>{error || issue}</T>}
+      <Animated.View
+        key={step}
+        entering={move ? FadeInRight.duration(210) : undefined}
+        style={{ flex: 1, gap: 8 }}
+      >
+        {step === 0 ? (
+          <>
+            <View style={row}>
+              <Input style={grow} label="Table name" max={32} value={name} set={rename} />
+              <Button
+                small
+                label="Remove last"
+                only
+                icon={Minus}
+                disabled={n === 2}
+                on={() => remove(n - 1)}
+              />
+              <T bold>{n} / 10</T>
+              <Button small label="Add player" icon={Plus} disabled={n === 10} on={add} />
+            </View>
+            {new Set(players.map((q) => q.color.toLowerCase())).size < n && (
+              <T color={t.danger}>
+                Some players share a colour. Choose distinct colours or enable numbered indicators.
+              </T>
+            )}
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={{ gap: 8, paddingBottom: 16 }}
+            >
               {players.map((q, i) => (
                 <Panel key={i} style={{ padding: 8 }}>
                   <View style={row}>
@@ -154,14 +197,14 @@ export default function NewGame() {
                       only
                       icon={ArrowUp}
                       disabled={!i}
-                      on={() => move(i, i - 1)}
+                      on={() => rearrange(i, i - 1)}
                     />
                     <Button
                       label={'Down ' + (i + 1)}
                       only
                       icon={ArrowDown}
                       disabled={i === n - 1}
-                      on={() => move(i, i + 1)}
+                      on={() => rearrange(i, i + 1)}
                     />
                     <Button
                       only
@@ -174,38 +217,50 @@ export default function NewGame() {
                   </View>
                 </Panel>
               ))}
-            </>
-          ) : (
-            <>
-              <Panel>
-                <Tag>Dealer</Tag>
-                <View style={wrap}>
-                  {players.map((q, i) => (
-                    <Button
-                      key={i}
-                      label={q.name || String(i + 1)}
-                      primary={dealer === i}
-                      on={() => button(i)}
-                    />
-                  ))}
-                </View>
-                <Tag>First to act · sets the corresponding dealer</Tag>
-                <View style={wrap}>
-                  {players.map((q, i) => (
-                    <Button
-                      key={i}
-                      label={q.name || String(i + 1)}
-                      primary={first(dealer, n) === i}
-                      on={() => button((i + n - first(0, n)) % n)}
-                    />
-                  ))}
-                </View>
-              </Panel>
-              <RulesForm r={rules} set={setRules} n={n} />
-            </>
-          )}
-        </ScrollView>
-      )}
+            </ScrollView>
+          </>
+        ) : step === 1 ? (
+          <Seating seats={seats} players={players} open={pick} drop={rearrange} dealer={dealer}>
+            <View style={[center, { width: '46%', gap: 3 }]}>
+              <T bold one>
+                Drag to set clockwise order
+              </T>
+              <T size="small" one>
+                Dealer · {players[dealer].name}
+              </T>
+              <T size="small" one>
+                First to act · {players[first(dealer, n)].name}
+              </T>
+            </View>
+          </Seating>
+        ) : (
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ gap: 10, paddingBottom: 24 }}
+          >
+            <RulesForm r={rules} set={setRules} n={n} suggest />
+            <Panel>
+              <Tag>Dealer</Tag>
+              <View style={wrap}>
+                {players.map((q, i) => (
+                  <Button key={i} label={q.name} primary={dealer === i} on={() => button(i)} />
+                ))}
+              </View>
+              <Tag>First to act · sets the corresponding dealer</Tag>
+              <View style={wrap}>
+                {players.map((q, i) => (
+                  <Button
+                    key={i}
+                    label={q.name}
+                    primary={first(dealer, n) === i}
+                    on={() => button((i + n - first(0, n)) % n)}
+                  />
+                ))}
+              </View>
+            </Panel>
+          </ScrollView>
+        )}
+      </Animated.View>
       {picker >= 0 && (
         <Colour
           current={players[picker].color}
