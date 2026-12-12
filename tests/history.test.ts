@@ -1,0 +1,103 @@
+import test from 'node:test';
+import { strict as a } from 'node:assert';
+import { DatabaseSync } from 'node:sqlite';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { standard, type Action } from '../src/engine/model';
+import { engine } from '../src/engine/game';
+import { advance, replay, type RecordV1 } from '../src/storage/history';
+import { archive } from '../src/storage/archive';
+
+const record: RecordV1 = {
+  id: 'one',
+  name: 'One',
+  version: 1,
+  setup: {
+    rules: { ...standard, mode: 'Fixed', every: 1 },
+    dealer: 0,
+    seats: [1, 0],
+    players: [
+      { name: 'A', color: '#abcdef' },
+      { name: 'B', color: '#123456' },
+    ],
+  },
+  cursor: 0,
+  events: [],
+  edited: 0,
+};
+function open(path: string) {
+  const db = new DatabaseSync(path);
+  db.exec('CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT NOT NULL)');
+  return {
+    close: () => db.close(),
+    ...archive({
+      get: (k) => (db.prepare('SELECT v FROM kv WHERE k=?').get(k)?.v as string) ?? null,
+      set: (k, v) => db.prepare('INSERT OR REPLACE INTO kv VALUES (?,?)').run(k, v),
+      remove: (k) => db.prepare('DELETE FROM kv WHERE k=?').run(k),
+      keys: () =>
+        db
+          .prepare('SELECT k FROM kv ORDER BY k')
+          .all()
+          .map((row) => String(row.k)),
+    }),
+  };
+}
+test('real SQLite close/reopen, independent saves, cursor and redo across awards and levels', () => {
+  const path = join(mkdtempSync(join(tmpdir(), 'feltline-')), 'db');
+  let store = open(path);
+  store.save(record);
+  store.configure({ theme: 'Light' });
+  let g = replay(engine, store.load('one'));
+  const seen = [g.state];
+  const actions: Action[] = [
+    { type: 'Seat', id: 0, slot: 0 },
+    { type: 'Raise', to: 30 },
+    { type: 'Call' },
+    ...Array.from({ length: 6 }, () => ({ type: 'Check' }) as const),
+    { type: 'Pick', id: 1, pot: 0 },
+    { type: 'Rank', id: 1, rank: 4 },
+    { type: 'Award' },
+    { type: 'Next' },
+    { type: 'All-in' },
+    { type: 'Fold' },
+  ];
+  for (const action of actions) {
+    g = advance(engine, g, action);
+    seen.push(g.state);
+    store.save(g.record);
+    if (g.record.cursor === 2) store.save({ ...g.record, id: 'two' });
+  }
+  a.equal(g.state.level, 2);
+  for (const i of [...seen.keys()].reverse().concat([...seen.keys()])) {
+    store.save(replay(engine, g.record, i).record);
+    store.close();
+    store = open(path);
+    g = replay(engine, store.load('one'));
+    a.deepEqual(g.state, seen[i]);
+    a.deepEqual(replay(engine, store.load('two')).state, seen[2]);
+  }
+  a.deepEqual(store.list(), ['one', 'two']);
+  a.equal(store.settings({ theme: 'Dark' }).theme, 'Light');
+  store.remove('two');
+  a.deepEqual(store.list(), ['one']);
+  store.close();
+});
+test('branching after undo drops only the redo tail, invalid action leaves state untouched', () => {
+  const g = advance(engine, replay(engine, record), { type: 'Fold' });
+  const before = JSON.stringify(g);
+  a.throws(() => advance(engine, g, { type: 'Check' }));
+  const branch = advance(engine, replay(engine, g.record, 0), { type: 'Call' });
+  a.deepEqual(branch.record.events, [{ type: 'Call' }]);
+  a.equal(JSON.stringify(g), before);
+});
+test('journal covers active branch only and exports actual balances and returns', async () => {
+  const { journal } = await import('../src/storage/journal');
+  const { committed } = await import('../src/engine/pots');
+  const g = advance(engine, replay(engine, record), { type: 'Fold' });
+  a.equal(committed(g.state), 0);
+  const report = journal(g.record).text;
+  a.match(report, /Returned 5 to B/);
+  a.match(report, /B · won 10 · net \+5 · stack 1005/);
+  a.doesNotMatch(journal({ ...g.record, cursor: 0 }).text, /won/);
+});

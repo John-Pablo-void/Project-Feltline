@@ -1,0 +1,46 @@
+{
+  "expo": {
+    "name": "FELTLINE",
+    "slug": "feltline",
+    "version": "1.0.0",
+    "scheme": "feltline",
+    "orientation": "landscape",
+    "backgroundColor": "#062820",
+    "icon": "./assets/icon.png",
+    "android": {
+      "package": "com.johnpablovoid.feltline",
+      "allowBackup": false,
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ]
+    },
+    "ios": {
+      "bundleIdentifier": "com.johnpablovoid.feltline",
+      "supportsTablet": true,
+      "requireFullScreen": true,
+      "infoPlist": { "UIStatusBarHidden": true }
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      "expo-sqlite",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": false
+        }
+      ],
+      [
+        "expo-splash-screen",
+        { "image": "./assets/splash.png", "imageWidth": 128, "backgroundColor": "#062820" }
+      ]
+    ],
+    "web": { "output": "single", "favicon": "./assets/icon.png" },
+    "updates": { "enabled": false }
+  }
+}

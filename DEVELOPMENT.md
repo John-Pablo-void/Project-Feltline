@@ -1,0 +1,75 @@
+# Feltline development log
+
+**Stage 13 · Signed Android preview delivered.** The local ARM64 release build, automated checks, browser review and both mobile JavaScript exports are complete. Native device validation remains open. See [README.md](README.md) for reproduction, installation and the rules used by the engine.
+
+## 01 · Workspace and toolchain
+
+- Inspected the initial checkout. It contained a one-line README and no existing application or native projects.
+- The Expo plugin was unavailable. The Codex marketplace command failed twice at the proxy tunnel. Used the official Expo skills repository and the skills CLI fallback.
+
+```sh
+codex plugin add expo2@openai-curated-remote
+npx skills@latest add expo/skills --skill expo-overview expo-project-structure expo-router expo-animation expo-design-system expo-ui --agent codex -y
+npx skills@latest list --agent codex
+```
+
+- Read all six project SKILL.md files directly. The Codex app server skills list reported all six enabled. The installation lock is in skills-lock.json. No unrelated skills were added.
+- Started with Expo default@sdk-58 and the current stable npm package 58.1.3. Kept strict TypeScript and Router. The Expo compatibility API was blocked, so package alignment used the bundled SDK version map. Linux host with Node 24, JDK 21, no preinstalled Android SDK or Apple toolchain.
+
+## 02–03 · Foundation and storage
+
+Generated both native projects using Expo prebuild. Added four palettes, shared controls, fonts, original art, landscape navigation and system bar configuration. Initial TypeScript and app lint checks passed.
+
+SQLite stores each versioned game in one atomic key replacement. The history cursor and redo tail are saved together. The UI publishes accepted changes only after a successful write. Web QA uses an independent localStorage adapter. Player indices define logical order and a separate permutation defines physical seating.
+
+## 04 · Engine gate
+
+The first 14 Node/TypeScript tests passed before gameplay integration. They included 200 seeded tournament simulations, cumulative short raises, heads-up changes, layered pot awards and a file-backed SQLite close/reopen at each undo and redo step. Added Node types explicitly for TypeScript 6. TypeScript and lint passed.
+
+The poker engine has no UI dependencies. New events pass through the same deterministic reducer as replayed events. An invariant checks that all chips are accounted for after each transition. Pot and raise calculations use whole chip units. See the README for short blinds, increasing limits and odd-chip conventions.
+
+## 05–10 · Creation, play and history
+
+Implemented table creation, individual colours, order editor, dealer and first-player selection, blind preview, gesture-based seat swaps, hand stages and legal actions. Added a custom betting keypad, chip flights, separate pot selections, optional categories and confirmation, net results and persistent undo/redo. Captured the menu, setup, seating and live four-player table on web.
+
+## 11–12 · Offline features, integration and polish
+
+- Added searchable rules, preferences, archive, journal and text export. Selecting a saved game replays its own event stream. Gameplay default changes apply to new tables.
+- During browser QA a drag could also open the player panel. Made pan and tap exclusive and tested a swap during a live hand followed by a call. Corrected the reload test to wait for navigation home. Added regression coverage for different winners of a main pot and a side pot.
+- Switched to individual Lucide imports. The Android Hermes bundle fell from about 7.1 MB to 4.5 MB. No icon catalogue is loaded at runtime.
+- Android now blocks recording, overlay and legacy external storage permissions. Disabled automatic Android backup. The app does not fetch gameplay data or require a server. Expo retains the standard network permission used by Metro during development.
+
+### Automated evidence
+
+| Check | Result |
+| --- | --- |
+| npm run typecheck and npm run lint | Both passed |
+| npm test | 17/17 passed including 200 seeded simulations, undo branches, exports and real SQLite files using Node's SQLite driver |
+| Production web export and npm run ui | 12/12 passed in Chromium, including reload, drag, keypad, a chip transfer, winner selection, per-pot distribution, preferences, archive, search, confirmations, storage failure recovery, accessibility preferences and handoff with the network disabled after load |
+| Landscape geometry | Ten players at 568×320, 740×360, 932×430 and 1280×720. The middle two include simulated horizontal cutouts of 32 and 54 px per side |
+| Metro and Hermes exports | Android 2,038 modules, 4.5 MB. iOS 2,056 modules, 4.6 MB |
+| Native configuration | Generated Android manifest requests landscape. iOS Info.plist contains both landscape orientations and full screen. EAS profile parser resolved internal Android APK for preview |
+
+**Manual review.** Inspected browser captures of the main menu, live table, keypad, showdown and split results at 812×375. Browser viewport checks simulate space constraints. Device cutouts, native gestures and frame rates require hardware checks.
+
+## 13 · Delivery
+
+EAS CLI reported no logged-in account. No remote build was submitted. Installed Android command-line tools after licence acceptance, platform 37, build tools 36 and 37, NDK 27.1.12297006 and CMake. Used JDK 21 for Gradle with JDK 17 installed alongside it. The React Native Maven binary redirected to repo.reactnative.dev and the environment returned HTTP 403. The local build uses ReactAndroid from the installed React Native 0.88.2 sources via a Gradle composite build, matching Hermes 260318099.0.5 and Boost 1.83.0. A build-local Gradle task override supplies the Boost header directory because the upstream task references its own input. A stale Prefab cache initially omitted the Boost headers required by Screens and Worklets. Added the headers as an explicit task input. Used in-process Kotlin compilation to avoid a read-only daemon directory. The opt-in script in scripts/react-native-source.gradle keeps these build settings separate from a normal connected Expo build.
+
+### Android build evidence
+
+- The local Gradle assembleRelease run finished successfully with R8 and Android lintVitalRelease enabled. Gradle reported deprecations in dependencies and a read-only metrics directory. Android build tools reported package com.johnpablovoid.feltline, version 1.0.0, minimum API 24, target API 36, arm64-v8a, launchable MainActivity, landscape orientation and disabled Android backup.
+- Repeated assembleRelease with the included scripts/react-native-source.gradle. This incremental run succeeded in 1 minute 42 seconds with 25 tasks executed and 569 up-to-date. The local APK checksum stayed unchanged. All 1,213 entries outside META-INF matched the delivered preview byte for byte. This repeat reused cached compilation outputs.
+- The delivered FELTLINE-1.0-arm64.apk is 38,694,866 bytes. Re-signed with a dedicated local preview certificate kept outside the project. Its certificate SHA-256 digest is `23bb720607542b3e3c8cd0f313c52660fdaae8eec9bc00bd66cc1e025f2b65bf`. The file SHA-256 digest is `2013195a46f11769522a67ffdbacb01b33ec931ca0eec49e45ef431808220f88`. Local Gradle and EAS outputs use their own signing credentials.
+- Android apksigner verified one signer and v2 and v3 signatures. ZIP integrity and zipalign -c -P 16 4 passed. Inspected all 27 native libraries. Their ELF load segments meet 16 KB alignment. All external dependencies listed in their dynamic tables are Android system libraries.
+- Verified the bundled Hermes bytecode against the release output. Verified the sound, felt and wave textures and all three fonts byte for byte. Checked the Android resource table for the logo and splash artwork. The APK includes SQLite, Hermes, Reanimated, Worklets and React Native libraries.
+
+### Open device and distribution checks
+
+- Install on a physical Android phone, launch in airplane mode, verify real insets, rotate, tap and drag, test vibration, audio and Android back, then force-stop during betting and resume. Repeat with a split hand and undo across relaunch.
+- Verify native SQLite through Expo on real devices, OS sharing, screen readers and performance on older phones. The automated persistence checks exercise the archive against real SQLite and the browser adapter.
+- Build and sign iOS with Apple credentials via EAS or a Mac. Smoke-test on iOS hardware. EAS publishing, store signing and store submission are outside this local verification run.
+
+### Reproduction check
+
+Installed the lockfile with npm ci in a separate clean copy. This installed 831 packages and the 17 Node tests passed there as well. Started Expo Metro in offline mode from the clean copy and from the actual project. Verified the status endpoint, Android manifest, package ID and orientation. The SDK's dev server warned about downloading the asset schema in offline mode. Direct HTTP reads of the local icon and Manrope font returned bytes identical to the project assets. Aligned TypeScript include patterns with Expo to avoid a dev server rewrite and rechecked TypeScript, lint and all Node tests. Reviewed the separate Dark and Light table captures as well as Casino and Mirage.

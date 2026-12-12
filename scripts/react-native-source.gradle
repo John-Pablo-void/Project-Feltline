@@ -1,0 +1,37 @@
+// Optional local Gradle init script for RN 0.88.2 if its Android Maven binary is unavailable.
+// The app's standard Expo and EAS builds do not run this script.
+def path = System.getenv('REACT_NATIVE_BOOST_PATH')
+if (!path || !new File(path, 'boost_1_83_0/boost/version.hpp').isFile()) {
+    throw new GradleException('Set REACT_NATIVE_BOOST_PATH to the parent of boost_1_83_0 (see README).')
+}
+def boost = new File(path)
+
+settingsEvaluated { settings ->
+    if (settings.rootProject.name == 'FELTLINE') {
+        settings.includeBuild(new File(settings.rootDir, '../node_modules/react-native')) {
+            dependencySubstitution {
+                substitute module('com.facebook.react:react-android') using project(':packages:react-native:ReactAndroid')
+                substitute module('com.facebook.react:react-native') using project(':packages:react-native:ReactAndroid')
+            }
+        }
+    }
+}
+
+gradle.beforeProject { p ->
+    if (p.name == 'ReactAndroid') {
+        // Use the same Hermes artifact as the default application build.
+        p.configurations.configureEach {
+            resolutionStrategy.dependencySubstitution {
+                substitute project(':packages:react-native:ReactAndroid:hermes-engine') using module('com.facebook.hermes:hermes-android:260318099.0.5')
+            }
+        }
+        // RN 0.88.2's prepareBoost references its own input when a local path is set.
+        p.tasks.matching { it.name == 'prepareBoost' }.configureEach { task ->
+            task.boostPath.setFrom(boost)
+        }
+        // Include headers in the cache key for consumers such as screens and worklets.
+        p.tasks.matching { it.name == 'preparePrefab' }.configureEach { task ->
+            task.inputs.dir(new File(boost, 'boost_1_83_0/boost'))
+        }
+    }
+}

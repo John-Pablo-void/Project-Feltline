@@ -1,0 +1,43 @@
+import { assert } from '../engine/model';
+import type { RecordV1 } from './history';
+export interface StoragePort {
+  get: (key: string) => string | null;
+  set: (key: string, value: string) => void;
+  keys: () => string[];
+  remove: (key: string) => unknown;
+}
+const prefix = 'feltline.game.';
+export function archive(db: StoragePort) {
+  return {
+    list: () =>
+      db
+        .keys()
+        .filter((k) => k.startsWith(prefix))
+        .map((k) => k.slice(prefix.length)),
+    load(id: string): RecordV1 {
+      const json = db.get(prefix + id);
+      assert(json, 'Game unavailable.');
+      const r: RecordV1 = JSON.parse(json);
+      assert(
+        r.version === 1 && r.id === id,
+        'Unknown save format. Keep this file for a future version.',
+      );
+      return r;
+    },
+    save(r: RecordV1) {
+      assert(r.name.trim() && r.name.length <= 32, 'Enter a table name.');
+      db.set(prefix + r.id, JSON.stringify(r));
+    },
+    remove: (id: string) => db.remove(prefix + id),
+    settings<T extends object>(defaults: T): T {
+      const json = db.get('feltline.settings');
+      if (!json) return defaults;
+      const data = JSON.parse(json);
+      assert(data.version === 1, 'Unknown settings format.');
+      return { ...defaults, ...data.values };
+    },
+    configure(values: object) {
+      db.set('feltline.settings', JSON.stringify({ version: 1, values }));
+    },
+  };
+}

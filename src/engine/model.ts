@@ -1,0 +1,157 @@
+export type Rules = {
+  stack: number;
+  small: number;
+  big: number;
+  open: number;
+  rotate: boolean;
+  mode: 'Off' | 'Fixed' | 'Multiplier';
+  step: number;
+  percent: number;
+  every: number;
+};
+export const standard: Rules = {
+  stack: 1000,
+  small: 5,
+  big: 10,
+  open: 10,
+  rotate: true,
+  mode: 'Off',
+  step: 5,
+  percent: 200,
+  every: 10,
+};
+export type Member = { name: string; color: string };
+export type Setup = { rules: Rules; players: Member[]; seats: number[]; dealer: number };
+export const streets = ['Pre-flop', 'Flop', 'Turn', 'River', 'Showdown'] as const;
+export const board = [0, 3, 4, 5, 5];
+export const ranks = [
+  ['Royal Flush', 'A, K, Q, J, 10 of one suit.'],
+  ['Straight Flush', 'Five consecutive ranks, all one suit.'],
+  ['Four of a Kind', 'Four equal ranks and a kicker.'],
+  ['Full House', 'Three of a kind plus a pair.'],
+  ['Flush', 'Five of one suit, ranked from the top.'],
+  ['Straight', 'Five consecutive ranks. A can be low in A–5.'],
+  ['Three of a Kind', 'Three equal ranks and two kickers.'],
+  ['Two Pair', 'Two distinct pairs and one kicker.'],
+  ['One Pair', 'Two equal ranks and three kickers.'],
+  ['High Card', 'No combination. Compare highest cards first.'],
+];
+export type Player = Member & {
+  stack: number;
+  street: number;
+  total: number;
+  fold: boolean;
+  out: boolean;
+  actedAt: number | null;
+};
+export type Pot = { amount: number; eligible: number[] };
+export type Payment = { id: number; amount: number };
+export type Result = { pots: Payment[][]; won: number[]; delta: number[]; uncontested: boolean };
+export type State = {
+  rules: Rules;
+  players: Player[];
+  seats: number[];
+  dealer: number;
+  sb: number;
+  bb: number;
+  hand: number;
+  level: number;
+  small: number;
+  big: number;
+  stage: number;
+  actor: number;
+  highest: number;
+  increment: number;
+  picks: number[][];
+  categories: Record<number, number>;
+  result: Result | null;
+  refund: Payment | null;
+};
+export type Move =
+  { type: 'Fold' | 'Check' | 'Call' | 'All-in' } | { type: 'Bet' | 'Raise'; to: number };
+export type Action =
+  | Move
+  | { type: 'Seat'; id: number; slot: number }
+  | { type: 'Pick'; pot: number; id: number }
+  | { type: 'Rank'; id: number; rank: number }
+  | { type: 'Award' }
+  | { type: 'Next' }
+  | { type: 'Reveal' };
+export function assert(ok: unknown, reason: string): asserts ok {
+  if (!ok) throw new Error(reason);
+}
+export function validRules(r: Rules) {
+  for (const key of ['stack', 'small', 'big', 'open', 'step', 'percent', 'every'] as const) {
+    assert(
+      Number.isSafeInteger(r[key]) && r[key] > 0 && r[key] <= 1000000,
+      'Enter whole numbers from 1 to 1,000,000.',
+    );
+  }
+  assert(r.big > r.small && r.stack >= r.big, 'Use small blind < big blind ≤ stack.');
+  assert(
+    r.open >= r.big && r.open <= r.stack,
+    'Opening minimum must be between big blind and stack.',
+  );
+  assert(
+    ['Fixed', 'Multiplier', 'Off'].includes(r.mode) && typeof r.rotate === 'boolean',
+    'Invalid blind options.',
+  );
+  assert(
+    r.percent >= 101 && r.percent <= 1000,
+    'Multiplier must be 101–1000% of the previous level.',
+  );
+}
+export function validate(s: Setup) {
+  validRules(s.rules);
+  const n = s.players.length;
+  assert(n >= 2 && n <= 10, 'Seat 2–10 players.');
+  assert(s.players[s.dealer] && Number.isInteger(s.dealer), 'Choose a dealer.');
+  assert(
+    s.seats.length === n && s.players.every((_, i) => s.seats.includes(i)),
+    'Each seat needs one player.',
+  );
+  assert(
+    s.players.every((p) => p.name.trim() && p.name.length <= 24 && /^#[a-f0-9]{6}$/i.test(p.color)),
+    'Enter names and six-digit hex colours.',
+  );
+  assert(
+    new Set(s.players.map((p) => p.name.trim().toLowerCase())).size === n,
+    'Give each player a different name.',
+  );
+}
+export function swap(seats: number[], id: number, slot: number) {
+  const a = seats.indexOf(id),
+    b = seats[slot];
+  assert(a >= 0 && Number.isInteger(slot) && b !== undefined, 'Invalid seat.');
+  const changed = seats.slice();
+  changed[a] = b;
+  changed[slot] = id;
+  return changed;
+}
+export function first(dealer: number, n: number) {
+  return (dealer + (n === 2 ? 0 : 3)) % n;
+}
+export function levelAt(r: Rules, n: number, hand: number) {
+  const cap = r.stack * n;
+  const steps = r.mode === 'Off' ? 0 : Math.floor((hand - 1) / r.every);
+  let { small, big } = r,
+    level = 1;
+  if (r.mode === 'Fixed') {
+    const count = Math.min(
+      steps,
+      Number((BigInt(cap - big) + BigInt(2 * r.step) - 1n) / BigInt(2 * r.step)),
+    );
+    level += count;
+    small += count * r.step;
+    big += 2 * count * r.step;
+  } else if (r.mode === 'Multiplier') {
+    // Round upwards to whole chips. No fractional chips enter the ledger.
+    const up = (v: number) => Number((BigInt(v) * BigInt(r.percent) + 99n) / 100n);
+    while (level <= steps && big < cap) {
+      small = up(small);
+      big = up(big);
+      level++;
+    }
+  }
+  return { level, small: Math.min(cap - 1, small), big: Math.min(cap, big) };
+}
