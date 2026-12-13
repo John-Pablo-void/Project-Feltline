@@ -7,6 +7,7 @@ import { Facing } from '@/components/facing';
 import { PotChips } from './pot-chips';
 import { T } from '@/components/ui';
 import { type State, board } from '@/engine/model';
+import { signed } from '@/storage/statistics';
 import { status } from '@/engine/game';
 import { handTotal, pots } from '@/engine/pots';
 import { center, row, useDesign } from '@/theme';
@@ -72,25 +73,34 @@ function Badge({ s, id, size, angle }: { s: State; id: number; size: TableSize; 
     highlight = active || !!won,
     fold = q.fold,
     out = status(s, id) === 'Out';
-  if (out && !p.out) return null;
-  const color = out ? t.edge : q.color,
+  const settled = !!s.result && !q.out;
+  const delta = s.result?.delta[id] ?? 0;
+  if (out && !p.out && !settled) return null;
+  const color = out && !settled ? t.edge : q.color,
     compact = size.h < 240;
   const d = compact ? (active ? 21 : 17) : active ? 25 : 20;
   const count = Math.min(6, Math.ceil((q.stack * 4) / s.rules.stack));
-  const blind = id === s.bb ? 'BB' : id === s.sb ? 'SB' : '';
-  const tag = won
-    ? '+' + won + ' WON'
-    : out
-      ? 'OUT'
-      : fold
-        ? 'FOLD'
-        : !q.stack
-          ? 'ALL-IN'
-          : active
-            ? 'TURN'
-            : !s.result && q.street
-              ? 'In ' + q.street
-              : '';
+  const blind = s.result ? '' : id === s.bb ? 'BB' : id === s.sb ? 'SB' : '';
+  const preflop = !!blind && s.stage === 0;
+  const dealer = id === s.dealer && !s.result;
+  const tag =
+    settled && !won
+      ? out
+        ? 'OUT'
+        : ''
+      : won
+        ? '+' + won + ' WON'
+        : out
+          ? 'OUT'
+          : fold
+            ? 'FOLD'
+            : !q.stack
+              ? 'ALL-IN'
+              : active
+                ? 'TURN'
+                : !s.result && q.street
+                  ? 'In ' + q.street
+                  : '';
   const height = size.seatHeight;
   const tilted = angle % 180 !== 0;
   const label = labelWidth(angle, height - 5, 41 * p.font * (p.large ? 1.18 : 1), 88);
@@ -112,7 +122,7 @@ function Badge({ s, id, size, angle }: { s: State; id: number; size: TableSize; 
           paddingHorizontal: compact ? 3 : 6,
           paddingVertical: compact ? 1 : 4,
           gap: compact ? 3 : 5,
-          opacity: out ? 0.78 : 1,
+          opacity: out && !settled ? 0.78 : 1,
         },
       ]}
     >
@@ -142,25 +152,48 @@ function Badge({ s, id, size, angle }: { s: State; id: number; size: TableSize; 
           fitHeight={tilted ? height - 6 : undefined}
           style={{ width: tilted ? Math.max(50, label) : '100%' }}
         >
-          {(p.names || highlight || out || (!p.counts && !p.hands && !p.stacks)) && (
-            <T
-              one
-              size={condensed ? 11 : compact ? (active ? 13 : 12) : active ? 15 : 13}
-              bold
-              color={highlight ? t.gold : t.ink}
-              style={{ maxWidth: '100%' }}
-            >
-              {q.name}
-            </T>
+          {(settled || p.names || highlight || out || (!p.counts && !p.hands && !p.stacks)) && (
+            <View style={[row, { gap: 4, maxWidth: '100%' }]}>
+              <T
+                one
+                size={
+                  condensed || (settled && compact)
+                    ? 11
+                    : compact
+                      ? active
+                        ? 13
+                        : 12
+                      : active
+                        ? 15
+                        : 13
+                }
+                bold
+                color={highlight ? t.gold : t.ink}
+                style={{ flexShrink: 1 }}
+              >
+                {q.name}
+              </T>
+              {settled && (
+                <View testID={'net-' + id}>
+                  <T
+                    bold
+                    size={compact ? 12 : 14}
+                    color={delta < 0 ? t.danger : delta > 0 ? t.gold : t.muted}
+                  >
+                    {delta ? signed(delta) : '±0'}
+                  </T>
+                </View>
+              )}
+            </View>
           )}
-          {p.counts && (
+          {(settled || p.counts) && (
             <T one size={condensed ? 10 : 'micro'} style={{ maxWidth: '100%' }}>
               {q.stack}
             </T>
           )}
-          {(!!tag || !!blind || s.dealer === id) && (
+          {(!!tag || !!blind || dealer) && (
             <View style={[row, { gap: condensed ? 2 : 4, maxWidth: '100%' }]}>
-              {id === s.dealer && (
+              {dealer && (
                 <T bold size={condensed ? 9 : 10} color={t.gold}>
                   D
                 </T>
@@ -169,13 +202,18 @@ function Badge({ s, id, size, angle }: { s: State; id: number; size: TableSize; 
                 <View
                   style={{
                     borderRadius: 10,
-                    paddingHorizontal: condensed ? 2 : 4,
-                    borderWidth: arcade ? 1 : 0,
+                    paddingHorizontal: preflop ? (condensed ? 4 : 7) : condensed ? 2 : 4,
+                    paddingVertical: preflop && !compact ? 1 : 0,
+                    borderWidth: arcade || preflop ? 1 : 0,
                     borderColor: t.ink,
                     backgroundColor: blind === 'SB' ? t.small : t.big,
                   }}
                 >
-                  <T size={condensed ? 9 : 10} bold color="#151528">
+                  <T
+                    size={preflop ? (condensed ? 12 : compact ? 13 : 15) : condensed ? 9 : 10}
+                    bold
+                    color="#151528"
+                  >
                     {blind}
                   </T>
                 </View>
@@ -195,7 +233,7 @@ function Badge({ s, id, size, angle }: { s: State; id: number; size: TableSize; 
           )}
         </Facing>
       </View>
-      {p.stacks && count > 0 && (
+      {!settled && p.stacks && count > 0 && (
         <View style={{ height: 25, width: 16 }}>
           {Array.from({ length: count }, (_, i) => (
             <View key={i} style={{ position: 'absolute', bottom: i * 3 }}>
@@ -204,7 +242,7 @@ function Badge({ s, id, size, angle }: { s: State; id: number; size: TableSize; 
           ))}
         </View>
       )}
-      {p.hands && !out && (!fold || p.folded) && (
+      {!settled && p.hands && !out && (!fold || p.folded) && (
         <Animated.View
           key={s.hand}
           entering={move ? FadeInDown.delay(id * 32).duration(260) : undefined}
@@ -282,7 +320,7 @@ export function TableBoard({
 }: {
   s: State;
   angle: number;
-  drop: (id: number, to: number) => void;
+  drop?: (id: number, to: number) => void;
   open: (id: number) => void;
   inspect: () => void;
   flight?: Flight;
@@ -383,7 +421,12 @@ function TableCenter({
     >
       {moment ? (
         <Facing angle={angle} style={{ width: turned ? width : '100%' }} testID="moment-facing">
-          <TableMoment s={s} moment={moment} key={momentKey} compact={turned && width < 140} />
+          <TableMoment
+            s={s}
+            moment={moment}
+            key={momentKey}
+            compact={(turned && width < 140) || room < 68}
+          />
         </Facing>
       ) : (
         <>

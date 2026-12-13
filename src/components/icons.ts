@@ -42,3 +42,6 @@ export { default as ChevronsUp } from 'lucide-react-native/icons/chevrons-up';
 export { default as HandCoins } from 'lucide-react-native/icons/hand-coins';
 export { default as ListChecks } from 'lucide-react-native/icons/list-checks';
 export { default as ChartColumn } from 'lucide-react-native/icons/chart-column';
+export { default as Wifi } from 'lucide-react-native/icons/wifi';
+export { default as Smartphone } from 'lucide-react-native/icons/smartphone';
+export { default as LogIn } from 'lucide-react-native/icons/log-in';

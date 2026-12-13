@@ -228,7 +228,7 @@ export function Details({
   s: State;
   id: number;
   close: () => void;
-  stats: () => void;
+  stats?: () => void;
 }) {
   const q = s.players[id],
     { list, excess } = pots(s);
@@ -238,6 +238,12 @@ export function Details({
         {q ? (
           <>
             <Tag>{status(s, id)}</Tag>
+            {s.result && (
+              <T bold>
+                Received {s.result.won[id]} · Net {s.result.delta[id] > 0 ? '+' : ''}
+                {s.result.delta[id]}
+              </T>
+            )}
             <T bold size="title">
               {q.name}
             </T>
@@ -280,7 +286,7 @@ export function Details({
         )}
       </ScrollView>
       <View style={row}>
-        {q && <Button style={grow} icon={ChartColumn} label="Statistics" on={stats} />}
+        {q && stats && <Button style={grow} icon={ChartColumn} label="Statistics" on={stats} />}
         <Button primary style={grow} label="Close" on={close} />
       </View>
     </Overlay>

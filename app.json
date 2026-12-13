@@ -2,13 +2,13 @@
   "expo": {
     "name": "FELTLINE",
     "slug": "feltline",
-    "version": "1.3.0",
+    "version": "1.4.0",
     "scheme": "feltline",
     "orientation": "landscape",
     "backgroundColor": "#062820",
     "icon": "./assets/icon.png",
     "android": {
-      "versionCode": 4,
+      "versionCode": 5,
       "package": "com.johnpablovoid.feltline",
       "allowBackup": false,
       "blockedPermissions": [
@@ -22,7 +22,10 @@
       "bundleIdentifier": "com.johnpablovoid.feltline",
       "supportsTablet": true,
       "requireFullScreen": true,
-      "infoPlist": { "UIStatusBarHidden": true }
+      "infoPlist": {
+        "UIStatusBarHidden": true,
+        "NSLocalNetworkUsageDescription": "Join or host a FELTLINE game on your local Wi-Fi network."
+      }
     },
     "plugins": [
       "expo-router",

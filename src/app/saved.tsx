@@ -1,7 +1,7 @@
 import { useState, useCallback } from 'react';
 import { View, FlatList } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
-import { Pencil, Trash2 } from '@/components/icons';
+import { Pencil, Trash2, Wifi, Smartphone } from '@/components/icons';
 import { T, Tag, Page, Panel, Input, Button, Overlay } from '@/components/ui';
 import { disk } from '@/storage/preferences';
 import { engine } from '@/engine/game';
@@ -19,6 +19,7 @@ function list() {
         return {
           id,
           name: r.name,
+          room: r.roomHost !== undefined,
           edited: r.edited,
           info:
             s.players.length +
@@ -30,7 +31,15 @@ function list() {
           broken: false,
         };
       } catch (e) {
-        return { id, name: id, edited: 0, info: String(e), complete: false, broken: true };
+        return {
+          id,
+          name: id,
+          edited: 0,
+          info: String(e),
+          complete: false,
+          room: false,
+          broken: true,
+        };
       }
     })
     .sort((a, b) => b.edited - a.edited);
@@ -139,8 +148,16 @@ function GameList({
           <Tag>{v.info}</Tag>
           {!v.broken && (
             <View style={wrap}>
+              {v.room && (
+                <Button
+                  icon={Wifi}
+                  label="Reopen room"
+                  on={() => router.push({ pathname: '/room', params: { id: v.id } })}
+                />
+              )}
               <Button
-                label={v.complete ? 'Results' : 'Resume'}
+                icon={v.room ? Smartphone : undefined}
+                label={v.room ? 'One phone' : v.complete ? 'Results' : 'Resume'}
                 primary
                 on={() => router.push({ pathname: '/table', params: { id: v.id } })}
               />

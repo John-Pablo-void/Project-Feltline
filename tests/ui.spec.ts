@@ -392,8 +392,7 @@ test('light theme, table menu, all-in, hand guide and the 30-chip royal flush fr
     'Distribute',
   ])
     await press(name);
-  await expect(page.getByTestId('moment-win')).toContainText('Player 2 wins');
-  await press('View summary');
+  await expect(page.getByTestId('moment-win')).toContainText('Player 2 won!');
   await press('Next hand');
   await expect(page.getByTestId('moment-deal')).toContainText('Hand 2');
   await press('Call 10');
@@ -415,11 +414,15 @@ test('light theme, table menu, all-in, hand guide and the 30-chip royal flush fr
   await press('Review awards');
   await expect(page.getByText('Main · Player 4 +30', { exact: true })).toBeVisible();
   await press('Distribute');
-  await expect(page.getByTestId('moment-win')).toContainText('Player 4 wins');
-  await page.waitForTimeout(1000);
+  await expect(page.getByTestId('moment-win')).toContainText('Player 4 won!');
+  await page.waitForTimeout(3200);
   await expect(page.getByTestId('moment-win')).toBeVisible();
   await expect(page.getByText('Next hand')).toBeVisible();
-  await expect(page.getByText('Player 4 +30', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('moment-win')).toContainText('+30 chips · Royal Flush');
+  await expect(page.getByTestId('net-3')).toHaveText('+20');
+  await expect(page.getByTestId('net-0')).toHaveText('-10');
+  await expect(page.getByTestId('net-1')).toHaveText('-10');
+  await expect(page.getByText('View summary')).toHaveCount(0);
   await expect(page.getByText('1020', { exact: true })).toBeVisible();
   await expect(page.getByText('1990', { exact: true })).toBeVisible();
 });
@@ -599,8 +602,9 @@ test('statistics follow settled hands from seat, menu and saved history, includi
   await roster(page, 2);
   await startTable(page);
   await press('Fold');
-  await press('View summary');
+  await expect(page.getByTestId('moment-win')).toBeVisible();
   await press('Menu');
+  await expect(page.getByRole('button', { name: 'Resume', exact: true })).toBeVisible();
   await press('Statistics');
   await expect(page.getByText('Home game · 1 completed hand')).toBeVisible();
   await expect(page.getByTestId('stat-Hands won')).toHaveText('Hands won1');
@@ -624,4 +628,140 @@ test('statistics follow settled hands from seat, menu and saved history, includi
   for (const name of ['Saved Games', 'History & summaries', 'Statistics']) await press(name);
   await expect(page.getByTestId('stat-Received')).toHaveText('Received10');
   await expect(page.getByText('1000 → 1005')).toBeVisible();
+});
+
+test('two phones share a room, only the host controls seating and history, save and reopen mid-turn', async ({
+  page: host,
+  context,
+}) => {
+  test.setTimeout(120000);
+  const guest = await context.newPage();
+  guest.on('pageerror', (err) => {
+    throw err;
+  });
+  await guest.addInitScript(() => {
+    const write = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key.startsWith('feltline.game.')) throw new Error('Guest tried to save');
+      write.call(this, key, value);
+    };
+  });
+  const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true }).last();
+  const press = async (p: Page, ...names: string[]) => {
+    await p.bringToFront();
+    for (const name of names) await button(p, name).click();
+  };
+  async function swap(p: Page, from: string, to: string) {
+    await p.bringToFront();
+    const A = await p.getByLabel(from, { exact: true }).boundingBox();
+    const B = await p.getByLabel(to, { exact: true }).boundingBox();
+    await p.mouse.move(A!.x + A!.width / 2, A!.y + A!.height / 2);
+    await p.mouse.down();
+    await p.mouse.move(B!.x + B!.width / 2, B!.y + B!.height / 2, { steps: 10 });
+    await p.mouse.up();
+  }
+  await press(host, 'Multi-phone', 'Host room');
+  await host.getByLabel('Your name').fill('Joy');
+  await host.getByLabel('Starting chips').fill('2000');
+  await press(host, 'Open room');
+  const code = (await host.getByTestId('room-code').textContent())!;
+  await expect(button(host, 'Start game')).toBeDisabled();
+  await guest.goto('/');
+  await press(guest, 'Multi-phone', 'Join room');
+  await guest.getByLabel('Your name').fill('Ari');
+  await guest.getByLabel('Room code').fill(code);
+  await press(guest, 'Your colour', '#f8ca4f', 'Use colour', 'Connect');
+  await expect(guest.getByLabel('Seat 2 · Ari')).toBeVisible();
+  await expect(button(guest, 'Start game')).toHaveCount(0);
+  await swap(guest, 'Seat 1 · Joy', 'Seat 2 · Ari');
+  await expect(host.getByLabel('Seat 1 · Joy')).toBeVisible();
+  await swap(host, 'Seat 1 · Joy', 'Seat 2 · Ari');
+  await expect(guest.getByLabel('Seat 1 · Ari')).toBeVisible();
+  await press(host, 'Start game');
+  await expect(host.getByText('Ari to act')).toBeVisible();
+  await expect(button(host, 'Fold')).toHaveCount(0);
+  await expect(button(guest, 'Undo')).toHaveCount(0);
+  await press(guest, 'Menu');
+  for (const name of ['Undo', 'Redo', 'One phone', 'History', 'Pause & save'])
+    await expect(button(guest, name)).toHaveCount(0);
+  await press(guest, 'Resume', 'Raise', '8', '0', 'Confirm');
+  await expect(button(host, 'Call 60')).toBeVisible();
+  await expect(button(guest, 'Fold')).toHaveCount(0);
+  await press(host, 'Undo');
+  await expect(button(guest, 'Call 10')).toBeVisible();
+  await press(host, 'Redo');
+  await expect(button(host, 'Call 60')).toBeVisible();
+  const saved = await record(host);
+  expect(saved.roomHost).toBe(1);
+  expect(saved.setup.players[0]).toEqual({ name: 'Ari', color: '#f8ca4f' });
+  await press(host, 'Menu', 'Pause & save');
+  await expect(guest.getByText('Room disconnected', { exact: true })).toBeVisible();
+  await expect(host).toHaveURL(/\/$/);
+  await host.reload();
+  await press(host, 'Saved Games', 'Reopen room');
+  const next = (await host.getByTestId('room-code').textContent())!;
+  expect(next).not.toBe(code);
+  await expect(button(host, 'Resume table')).toBeDisabled();
+  await press(guest, 'Go back');
+  await guest.getByLabel('Room code').fill(next);
+  await press(guest, 'Connect');
+  await expect(host.getByText('Ari wants to reconnect.')).toBeVisible();
+  await press(host, 'Approve', 'Resume table');
+  await expect(button(host, 'Call 60')).toBeVisible();
+  await expect(guest.getByText('Joy to act')).toBeVisible();
+  expect(await record(host)).toEqual(saved);
+  await press(host, 'Call 60');
+  await expect(button(host, 'Check')).toBeVisible();
+  await press(host, 'Check');
+  await press(guest, 'Bet', '6', '0', 'Confirm');
+  await press(host, 'Fold');
+  for (const p of [host, guest]) {
+    await expect(p.getByTestId('moment-win')).toContainText('Ari won!');
+    await expect(p.getByTestId('net-1')).toHaveText('-80');
+    await expect(p.getByTestId('net-0')).toHaveText('+80');
+  }
+  await expect(button(guest, 'Next hand')).toHaveCount(0);
+  await press(host, 'Next hand');
+  await expect(guest.getByText('Joy to act')).toBeVisible();
+  const atSwitch = await record(host);
+  await press(host, 'Menu', 'One phone', 'Continue here');
+  await expect(host).toHaveURL(/\/table\?/);
+  await expect(button(host, 'Call 10')).toBeVisible();
+  expect(await record(host)).toEqual(atSwitch);
+  await press(host, 'Call 10', 'Check');
+  await expect(host.getByText('#2 · Flop')).toBeVisible();
+  await expect(guest.getByText('Room disconnected', { exact: true })).toBeVisible();
+});
+
+test('blinds enlarge pre-flop and the winner remains after reopen until an explicit deal', async ({
+  page,
+}) => {
+  const press = tap(page);
+  await roster(page, 2);
+  await startTable(page);
+  const font = (label: string) =>
+    page
+      .getByText(label, { exact: true })
+      .evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  const sb = await font('SB'),
+    bb = await font('BB');
+  await press('Call 5');
+  await press('Check');
+  expect(await font('SB')).toBeLessThan(sb);
+  expect(await font('BB')).toBeLessThan(bb);
+  await press('Bet');
+  await press('5');
+  await press('0');
+  await press('Confirm');
+  await press('Fold');
+  await expect(page.getByTestId('moment-win')).toContainText('+20 chips');
+  await expect(page.getByTestId('net-0')).toHaveText('-10');
+  await expect(page.getByTestId('net-1')).toHaveText('+10');
+  await page.goto('/');
+  await press('Saved Games');
+  await press('Resume');
+  await expect(page.getByTestId('moment-win')).toContainText('Player 2 won!');
+  await expect(page.getByText('View summary')).toHaveCount(0);
+  await press('Next hand');
+  await expect(page.getByText('#2 · Pre-flop')).toBeVisible();
 });

@@ -1,5 +1,19 @@
 # Feltline development log
 
+## 1.4.0 · Local rooms and hand results
+
+The host runs the game engine and commits each action to the local game record before publishing a snapshot. Guests can submit a betting action only for their own seat at the current revision. The host can undo, redo, deal and approve returning seats. The optional room host in the record lets the same game continue on one phone and later reopen with a fresh code. The winner stays on the table with each player's net change until the host starts a hand. Blind badges enlarge during pre-flop.
+
+The local Expo module in `modules/feltline-lan` uses TCP port 42839. The 12-character room code combines a private IPv4 address and a random 35-bit secret. Each connection uses a fresh challenge and ordered XChaCha20-Poly1305 messages. Use this short code only on a trusted local network. Rebuild the native app after module changes. The browser test transport connects same-origin tabs using BroadcastChannel.
+
+### Verification
+
+- TypeScript, ESLint, 32 Node tests and 21 Chromium tests passed. A separate `npm run test:lan` integration test connected the Android Java socket implementation over loopback and exercised encrypted joins, moves, heartbeat, undo and reconnect.
+- Reviewed a three-player session across browser tabs, including seat changes, a win, closing and reopening the room, guest approval and switching to one phone. Checked enlarged blind badges and per-seat results with ten players at 568×320.
+- Expo exported the Android and iOS Hermes bundles. Gradle built the ARM64 release with version code 5. Physical Wi-Fi and haptic testing on separate phones, native iOS compilation and signing remain open.
+- Verified v2 and v3 APK signatures, ZIP integrity, aligned native libraries, the packaged LAN module and updated Hermes bundle. The preview signing certificate matches 1.3 with SHA-256 `23bb720607542b3e3c8cd0f313c52660fdaae8eec9bc00bd66cc1e025f2b65bf`.
+- `FELTLINE-1.4-arm64.apk` is 38,817,746 bytes. SHA-256 is `702d9d3c7c0881f8a4dd11c2355c83626e375e8a4f12a678112652f0e3e83d25`.
+
 ## 1.3.0 · Betting controls and player statistics
 
 The table, action labels, icons, acting player's name and amount to call share one angle from the physical seat. The touch areas remain fixed. Rotating content scales to fit the bar, including during turns. Dialogs align with the nearest edge. For side seats, the keypad places the amount above the number pad and respects landscape safe areas.

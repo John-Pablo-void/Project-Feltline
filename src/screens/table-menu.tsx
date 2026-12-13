@@ -3,6 +3,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { Button, Overlay, T } from '@/components/ui';
 import {
+  Smartphone,
   ChartColumn,
   Undo2,
   Redo2,
@@ -18,13 +19,15 @@ import { useDesign, row, center, grow } from '@/theme';
 
 type MenuProps = {
   id: string;
+  guest?: boolean;
+  solo?: () => void;
   undo?: () => void;
   redo?: () => void;
   home: () => void;
   close: () => void;
 };
 
-export function TableMenu({ id, undo, redo, home, close }: MenuProps) {
+export function TableMenu({ id, undo, redo, home, close, guest, solo }: MenuProps) {
   const { p, t } = useDesign();
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -42,18 +45,24 @@ export function TableMenu({ id, undo, redo, home, close }: MenuProps) {
       on: () => router.push({ pathname: '/settings', params: { inGame: 'yes' } }),
     },
     ...(p.rules ? [{ label: 'Rulebook', icon: BookOpen, on: () => router.push('/rulebook') }] : []),
-    {
-      label: 'History',
-      icon: History,
-      on: () => router.push({ pathname: '/history', params: { id } }),
-    },
-    {
-      label: 'Statistics',
-      icon: ChartColumn,
-      on: () => router.push({ pathname: '/statistics', params: { id } }),
-    },
-    { label: 'Save and exit', icon: Save, on: home },
-    { label: 'Main menu', icon: Home, on: home },
+    ...(guest
+      ? [{ label: 'Leave room', icon: Home, on: home }]
+      : [
+          {
+            label: 'History',
+            icon: History,
+            on: () => router.push({ pathname: '/history', params: { id } }),
+          },
+          {
+            label: 'Statistics',
+            icon: ChartColumn,
+            on: () => router.push({ pathname: '/statistics', params: { id } }),
+          },
+          { label: solo ? 'Pause & save' : 'Save and exit', icon: Save, on: home },
+          solo
+            ? { label: 'One phone', icon: Smartphone, on: solo }
+            : { label: 'Main menu', icon: Home, on: home },
+        ]),
   ];
   return (
     <Overlay
@@ -76,7 +85,7 @@ export function TableMenu({ id, undo, redo, home, close }: MenuProps) {
             Table menu
           </T>
           <T size="micro" color={t.muted}>
-            Saved
+            {guest ? 'Guest' : 'Saved'}
           </T>
         </View>
       )}
@@ -96,30 +105,32 @@ export function TableMenu({ id, undo, redo, home, close }: MenuProps) {
             }}
           />
         ))}
-        <View style={row}>
-          <Button
-            only
-            label="Undo"
-            icon={Undo2}
-            disabled={!undo}
-            style={{ ...grow, minHeight }}
-            on={() => {
-              close();
-              undo?.();
-            }}
-          />
-          <Button
-            only
-            label="Redo"
-            icon={Redo2}
-            disabled={!redo}
-            style={{ ...grow, minHeight }}
-            on={() => {
-              close();
-              redo?.();
-            }}
-          />
-        </View>
+        {!guest && (
+          <View style={row}>
+            <Button
+              only
+              label="Undo"
+              icon={Undo2}
+              disabled={!undo}
+              style={{ ...grow, minHeight }}
+              on={() => {
+                close();
+                undo?.();
+              }}
+            />
+            <Button
+              only
+              label="Redo"
+              icon={Redo2}
+              disabled={!redo}
+              style={{ ...grow, minHeight }}
+              on={() => {
+                close();
+                redo?.();
+              }}
+            />
+          </View>
+        )}
       </ScrollView>
       <View style={row}>
         <Button

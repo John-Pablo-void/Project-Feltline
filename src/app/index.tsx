@@ -1,6 +1,7 @@
 import { Image, View, useWindowDimensions, ScrollView } from 'react-native';
 import { router } from 'expo-router';
 import {
+  Wifi,
   PlusCircle,
   Layers,
   Settings2,
@@ -81,7 +82,7 @@ export default function Home() {
         </View>
         <ScrollView
           style={{ flexGrow: 0, width: '39%' }}
-          contentContainerStyle={{ gap: 11 * unit, padding: 6 }}
+          contentContainerStyle={{ gap: 8 * unit, padding: 6 }}
           showsVerticalScrollIndicator={false}
         >
           <Button
@@ -89,21 +90,28 @@ export default function Home() {
             primary
             label="New Game"
             icon={PlusCircle}
-            style={{ height: 62 * unit }}
+            style={{ height: 53 * unit }}
             on={() => router.push('/new')}
+          />
+          <Button
+            big
+            label="Multi-phone"
+            icon={Wifi}
+            style={{ height: 47 * unit }}
+            on={() => router.push('/room')}
           />
           <Button
             big
             label="Saved Games"
             icon={Layers}
-            style={{ height: 54 * unit }}
+            style={{ height: 47 * unit }}
             on={() => router.push('/saved')}
           />
           <Button
             big
             label="Settings"
             icon={Settings2}
-            style={{ height: 54 * unit }}
+            style={{ height: 47 * unit }}
             on={() => router.push('/settings')}
           />
           {p.rules && (
@@ -111,7 +119,7 @@ export default function Home() {
               big
               label="Rulebook"
               icon={BookOpen}
-              style={{ height: 54 * unit }}
+              style={{ height: 47 * unit }}
               on={() => router.push('/rulebook')}
             />
           )}
@@ -119,7 +127,7 @@ export default function Home() {
             big
             label="About"
             icon={Info}
-            style={{ height: 54 * unit }}
+            style={{ height: 47 * unit }}
             on={() => router.push('/about')}
           />
         </ScrollView>

@@ -45,3 +45,6 @@ example
 .agents/
 test-results/
 playwright-report/
+
+# Local Expo module build output
+/modules/*/android/build/

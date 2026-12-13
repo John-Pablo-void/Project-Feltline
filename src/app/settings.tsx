@@ -174,7 +174,7 @@ export default function Settings() {
                   />
                   <T size="small">
                     Turn table labels and betting actions toward the active player. Seats and button
-                    positions stay in place.
+                    positions stay in place. Multi-phone games stay upright on each phone.
                   </T>
                 </Panel>
                 <Panel>

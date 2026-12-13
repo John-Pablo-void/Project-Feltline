@@ -4,6 +4,7 @@ import { Crown, Spade, Zap } from '@/components/icons';
 import { T } from '@/components/ui';
 import { center, row, useDesign } from '@/theme';
 import { type State } from '@/engine/model';
+import { category } from '@/storage/journal';
 import { handTotal } from '@/engine/pots';
 
 export type Moment =
@@ -87,7 +88,7 @@ export function TableMoment({
   const ids = s.result?.won.flatMap((v, i) => (v ? [i] : [])) ?? [];
   const title = win
     ? ids.length === 1
-      ? s.players[ids[0]].name + ' wins'
+      ? s.players[ids[0]].name + ' won!'
       : ids.length + ' winners'
     : allIn
       ? 'ALL IN'
@@ -96,7 +97,7 @@ export function TableMoment({
         : 'Hand ' + s.hand;
   const detail = win
     ? ids.length === 1
-      ? '+' + handTotal(s) + ' chips'
+      ? '+' + handTotal(s) + ' chips' + (category(s, ids[0]) ? ' · ' + category(s, ids[0]) : '')
       : handTotal(s) + ' chips awarded'
     : allIn
       ? moment.name + '  ·  ' + moment.chips

@@ -1,0 +1,5 @@
+{
+  "platforms": ["android", "apple"],
+  "android": { "modules": ["feltline.lan.FeltlineLanModule"] },
+  "apple": { "modules": ["FeltlineLanModule"] }
+}

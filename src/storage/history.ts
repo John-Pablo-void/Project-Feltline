@@ -4,6 +4,7 @@ export type RecordV1 = {
   version: 1;
   id: string;
   name: string;
+  roomHost?: number;
   setup: Setup;
   events: RecordedAction[];
   cursor: number;

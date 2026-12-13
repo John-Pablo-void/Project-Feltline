@@ -25,7 +25,7 @@ function Token({
   id: number;
   slot: number;
   layout: ReturnType<typeof geometry>;
-  drop: (id: number, to: number) => void;
+  drop?: (id: number, to: number) => void;
   open: () => void;
   label: string;
   children: ReactNode;
@@ -37,9 +37,10 @@ function Token({
   function finish(a: number, b: number) {
     const distances = slots.map((p) => Math.hypot(p.x - x - a, p.y - y - b));
     const to = distances.indexOf(Math.min(...distances));
-    if (to !== slot) drop(id, to);
+    if (to !== slot) drop?.(id, to);
   }
   const pan = usePanGesture({
+    enabled: !!drop,
     minDistance: 8,
     onUpdate: (e) => {
       dx.set(e.translationX);
@@ -99,7 +100,7 @@ export function Seating({
   dealer?: number;
   seats: number[];
   players: Member[];
-  drop: (id: number, to: number) => void;
+  drop?: (id: number, to: number) => void;
   open: (id: number) => void;
   render?: (id: number, size: TableSize) => ReactNode;
   children?: ReactNode | ((size: TableSize) => ReactNode);
