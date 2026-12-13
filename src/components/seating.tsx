@@ -11,25 +11,8 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { useDesign, center, row } from '@/theme';
 import type { Member } from '@/engine/model';
 import { T } from './ui';
-export type Size = { w: number; h: number };
-export function geometry({ w, h }: Size, n: number) {
-  const width = Math.min(172, Math.floor(w / 4) - 6);
-  const height = Math.min(84, Math.floor(h * 0.285));
-  const top = Math.ceil((n - 2) / 2),
-    bottom = n - 2 - top;
-  const band = (m: number, high: boolean) =>
-    Array.from({ length: m }, (_, i) => ({
-      x: (w * (i + 0.5)) / m,
-      y: high ? height / 2 : h - height / 2,
-    }));
-  const slots = [
-    ...band(top, true),
-    { x: w - width / 2, y: h / 2 },
-    ...band(bottom, false).reverse(),
-    { x: width / 2, y: h / 2 },
-  ];
-  return { width, height, slots };
-}
+import { geometry, type Size } from './table-layout';
+
 function Token({
   id,
   slot,
@@ -102,6 +85,7 @@ function Token({
     </Animated.View>
   );
 }
+export type TableSize = Size & { seatHeight: number };
 export function Seating({
   seats,
   players,
@@ -117,13 +101,14 @@ export function Seating({
   players: Member[];
   drop: (id: number, to: number) => void;
   open: (id: number) => void;
-  render?: (id: number, size: Size) => ReactNode;
-  children?: ReactNode;
-  effect?: (size: Size) => ReactNode;
+  render?: (id: number, size: TableSize) => ReactNode;
+  children?: ReactNode | ((size: TableSize) => ReactNode);
+  effect?: (size: Size, slots: ReturnType<typeof geometry>['slots']) => ReactNode;
 }) {
   const [size, measure] = useState<Size>({ w: 0, h: 0 });
   const { t, p } = useDesign();
-  const layout = geometry(size, seats.length);
+  const layout = geometry(size, seats.length, p.facePlayer && !!render);
+  const table = { ...size, seatHeight: layout.height };
   const radius = p.table === 'Studio' ? 22 : Math.round(size.h / 2);
   return (
     <View
@@ -170,7 +155,7 @@ export function Seating({
           />
         </View>
       </View>
-      {children}
+      {typeof children === 'function' ? size.w > 0 && children(table) : children}
       {size.w > 0 &&
         seats.map((id, i) => (
           <Token
@@ -183,7 +168,7 @@ export function Seating({
             open={() => open(id)}
           >
             {render ? (
-              render(id, size)
+              render(id, table)
             ) : (
               <View
                 style={[
@@ -223,7 +208,7 @@ export function Seating({
             )}
           </Token>
         ))}
-      {size.w > 0 && effect?.(size)}
+      {size.w > 0 && effect?.(size, layout.slots)}
     </View>
   );
 }

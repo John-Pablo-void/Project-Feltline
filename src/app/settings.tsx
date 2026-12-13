@@ -23,9 +23,8 @@ const categories = [
 ] as const;
 const switches = {
   Appearance: { ambient: 'Moving background', particles: 'Particle effects' },
-  Gameplay: { auto: 'Automatic turn advancement', by: 'Default to raise by' },
+  Gameplay: { by: 'Default to raise by' },
   Players: {
-    handoff: 'Pass device between turns',
     confirm: 'Confirm betting actions',
     names: 'Always display names',
     counts: 'Exact chip counts',
@@ -166,17 +165,30 @@ export default function Settings() {
               </>
             )}
             {cat === 'Interface' && (
-              <Panel>
-                <Tag>Notification duration · ms</Tag>
-                <Choices
-                  options={[800, 1500, 2500]}
-                  value={p.duration}
-                  set={(duration) => update({ duration })}
-                />
-                <T size="small">
-                  Tap the hand title to open the menu even when the icon is hidden.
-                </T>
-              </Panel>
+              <>
+                <Panel>
+                  <Toggle
+                    label="Face the active player"
+                    value={p.facePlayer}
+                    set={(facePlayer) => update({ facePlayer })}
+                  />
+                  <T size="small">
+                    Turn the text on the felt toward the player taking a turn. Seats and controls
+                    stay in place.
+                  </T>
+                </Panel>
+                <Panel>
+                  <Tag>Notification duration · ms</Tag>
+                  <Choices
+                    options={[800, 1500, 2500]}
+                    value={p.duration}
+                    set={(duration) => update({ duration })}
+                  />
+                  <T size="small">
+                    Tap the hand title to open the menu even when the icon is hidden.
+                  </T>
+                </Panel>
+              </>
             )}
             {cat === 'Data' ? (
               <Panel>

@@ -75,6 +75,7 @@ export function Button({
   disabled = false,
   style,
   big = false,
+  compact = false,
   small = false,
   plain = false,
   only = false,
@@ -87,6 +88,7 @@ export function Button({
   disabled?: boolean;
   style?: ViewStyle;
   big?: boolean;
+  compact?: boolean;
   small?: boolean;
   plain?: boolean;
   only?: boolean;
@@ -137,22 +139,24 @@ export function Button({
             center,
             {
               flex: 1,
-              paddingHorizontal: big ? 18 : only ? 0 : small ? 7 : 12,
+              paddingHorizontal: big ? 18 : only ? 0 : compact ? 4 : small ? 7 : 12,
               borderWidth: plain || primary ? 0 : 1,
               backgroundColor: solid ? fill : undefined,
               overflow: 'hidden',
               borderColor: danger ? t.danger : t.edge,
               borderRadius: r,
-              gap: big ? 15 : 6,
+              gap: big ? 15 : compact ? 4 : 6,
             },
           ]}
         >
-          {Icon && <Icon color={accent} size={(big ? 24 : 19) * p.scale} strokeWidth={2} />}
+          {Icon && (
+            <Icon color={accent} size={(big ? 24 : compact ? 16 : 19) * p.scale} strokeWidth={2} />
+          )}
           {!only && (
             <T
               one
               bold
-              size={big ? 'lead' : small ? 'small' : 'body'}
+              size={big ? 'lead' : small || compact ? 'small' : 'body'}
               color={ink}
               style={big ? grow : { flexShrink: 1 }}
             >

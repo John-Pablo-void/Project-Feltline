@@ -34,7 +34,12 @@ export function archive(db: StoragePort) {
       if (!json) return defaults;
       const data = JSON.parse(json);
       assert(data.version === 1, 'Unknown settings format.');
-      return { ...defaults, ...data.values };
+      // Only restore current preferences so retired options cannot affect a new version.
+      const current = { ...defaults };
+      for (const key in current) {
+        if (Object.hasOwn(data.values, key)) current[key] = data.values[key];
+      }
+      return current;
     },
     configure(values: object) {
       db.set('feltline.settings', JSON.stringify({ version: 1, values }));

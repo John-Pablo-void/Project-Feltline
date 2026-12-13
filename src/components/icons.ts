@@ -37,3 +37,7 @@ export { default as Home } from 'lucide-react-native/icons/house';
 export { default as Save } from 'lucide-react-native/icons/save';
 export { default as Crown } from 'lucide-react-native/icons/crown';
 export { default as Zap } from 'lucide-react-native/icons/zap';
+export { default as CircleX } from 'lucide-react-native/icons/circle-x';
+export { default as ChevronsUp } from 'lucide-react-native/icons/chevrons-up';
+export { default as HandCoins } from 'lucide-react-native/icons/hand-coins';
+export { default as ListChecks } from 'lucide-react-native/icons/list-checks';

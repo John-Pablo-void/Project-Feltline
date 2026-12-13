@@ -1,10 +1,16 @@
 # Project Feltline
 
-**[Download FELTLINE 1.1 for Android (APK, 37 MiB)](https://github.com/John-Pablo-void/Project-Feltline/raw/refs/heads/android-apk/FELTLINE-1.1-arm64.apk)** · [Release notes and checksum](https://github.com/John-Pablo-void/Project-Feltline/releases/tag/v1.1.0-preview)
+**[Download FELTLINE 1.2 for Android (APK, 37 MiB)](https://github.com/John-Pablo-void/Project-Feltline/raw/refs/heads/android-apk/FELTLINE-1.2-arm64.apk)** · [Release notes and checksum](https://github.com/John-Pablo-void/Project-Feltline/releases/tag/v1.2.0-preview)
 
-Sign in to GitHub with access to this private repository. This preview requires Android 7.0 or later on a 64-bit ARM phone. If the download does not start, [open the APK file page](https://github.com/John-Pablo-void/Project-Feltline/blob/android-apk/FELTLINE-1.1-arm64.apk) and select **Download raw file**.
+Sign in to GitHub with access to this private repository. This preview requires Android 7.0 or later on a 64-bit ARM phone. If the download does not start, [open the APK file page](https://github.com/John-Pablo-void/Project-Feltline/blob/android-apk/FELTLINE-1.2-arm64.apk) and select **Download raw file**.
 
 **FELTLINE · Texas Hold’em Table Manager** is a landscape, offline scorekeeper for a physical game with 2–10 players. Deal your own cards. The app keeps track of action, fictional chips and the board count. It compares the hand categories you enter. Players check their physical cards for kickers and ties. Chips have no cash value.
+
+## Table display
+
+**Settings → Interface → Face the active player** turns the player labels, balances, blind markers, pot information and table notices toward the active seat. This is off by default. Larger tables use diagonal angles for off-centre seats. The action bar, header, menus and touch targets stay in place. Dragging a seat during play changes the reading direction while preserving betting order. When nobody has a turn, the text returns to its normal orientation. Reduced motion changes the direction instantly.
+
+The pile of chips in the middle grows as the pot increases relative to the big blind. Stack sizes are illustrative. Read the number beside the pile for the exact amount, or tap the centre to see contributions, side pots and unmatched bets.
 
 ## Use at the table
 
@@ -12,7 +18,7 @@ Sign in to GitHub with access to this private repository. This preview requires 
 2. In **Seats**, drag one player onto another to set clockwise play order. The dealer and first player are shown on the table. You can also use the arrow controls in **Players**.
 3. In **Blinds**, enter starting chips. The app fills the big blind at about 1% of the starting stack, rounded to the nearest whole chip with a minimum of 2. The small blind is half the big blind rounded down. The minimum opening bet equals the big blind. Edit any of the three or tap **Use suggested** to restore them. Choose rotation, progression and the dealer or first pre-flop player. Changing one position updates the other.
 4. Choose **Start game**. Post the displayed blinds physically. Tap a player to check their ledger and tap the pot for contributions and entitlements. Once the hand starts, dragging seats only changes the display. The hand title opens the vertical table menu even when the menu icon is hidden.
-5. Only available moves appear. **Raise to** enters the complete street wager. **Raise by** enters the increment over the current price. The keypad shows the total and remaining balance. Use **All-in** for a short stack. Turn advancement can pause for a handoff. Reveal real cards as the stage changes. When further betting is impossible, use the reveal buttons to run out the board.
+5. Only available moves appear. **Raise to** enters the complete street wager. **Raise by** enters the increment over the current price. The keypad shows the total and remaining balance. Use **All-in** for a short stack. Play advances immediately after an accepted action. To review a move before committing it, turn on **Settings → Players → Confirm betting actions**. Reveal real cards as the stage changes. When further betting is impossible, use the reveal buttons to run out the board.
 6. At showdown, select contenders separately for each pot. Choose the **Rank** button for each selected player and enter their hand category. Only the strongest category in that pot wins. For equal categories, compare the cards and kickers yourself and deselect weaker hands. Leave multiple winners selected only for an exact tie. **Hand guide** opens the rankings in the rulebook.
 7. For manual payouts, leave every selected player in a pot unranked and select only the winners. Tap a selected category again to clear it. A partly ranked pot blocks distribution. Check **Review awards** and confirm with **Distribute**. A win by fold pays automatically. The table highlights winners before the result summary. Tap **View summary** to skip ahead.
 8. Each accepted change is saved immediately. Open **Saved Games** to resume, rename, delete, or inspect a table. **History → Export** shares a text report through the OS, or downloads it on web. Only the active branch is exported. An export is a report and cannot restore a save.
@@ -52,7 +58,7 @@ npm run ui
 npx expo export --platform android --platform ios --output-dir dist-native
 ```
 
-The browser tests use Python 3 to serve dist/ on 127.0.0.1 port 4076. With Chromium already installed use `CHROMIUM=/usr/bin/chromium npm run ui` instead of downloading a browser. Regenerate dist/ after source changes. The UI tests cover drag and tap behaviour, keypad, handoff, results, side pots, history, restart, preferences, archive operations and landscape viewports. Simulated edge padding exercises constrained layouts. It does not emulate OS insets or system gestures. Native bundle export checks Metro and Hermes compilation only. See [DEVELOPMENT.md](DEVELOPMENT.md) for the run log.
+The browser tests use Python 3 to serve dist/ on 127.0.0.1 port 4076. With Chromium already installed use `CHROMIUM=/usr/bin/chromium npm run ui` instead of downloading a browser. Regenerate dist/ after source changes. The UI tests cover drag and tap behaviour, keypad, turn-based text rotation, pot stacks, results, side pots, history, restart, preferences, archive operations and landscape viewports. Simulated edge padding exercises constrained layouts. It does not emulate OS insets or system gestures. Native bundle export checks Metro and Hermes compilation only. See [DEVELOPMENT.md](DEVELOPMENT.md) for the run log.
 
 ## Android APK using EAS
 
@@ -69,7 +75,7 @@ Run init once to link the project. The preview profile explicitly requests an in
 
 ### Install on your phone
 
-The supplied **FELTLINE-1.1-arm64.apk** is a locally built release preview for 64-bit ARM phones with Android 7.0 (API 24) or later. It uses the same package and preview signing certificate as 1.0, with Android version code 2. Install over 1.0 to keep local games. See DEVELOPMENT.md for the exact file and certificate digests. The signing key is separate from the source archive. A later EAS release with a different signature will require removing this preview first, which can erase game data. For long-running tables, use a build signed with a key that you control and can reuse.
+The supplied **FELTLINE-1.2-arm64.apk** is a locally built release preview for 64-bit ARM phones with Android 7.0 (API 24) or later. It uses the same package and preview signing certificate as 1.0 and 1.1, with Android version code 3. Install over your previous preview to keep local games. See DEVELOPMENT.md for the exact file and certificate digests. The signing key is separate from the source archive. A later EAS release with a different signature will require removing this preview first, which can erase game data. For long-running tables, use a build signed with a key that you control and can reuse.
 
 1. Use the download link above on your phone, or copy the APK to Downloads. Verify that you trust its source and signature.
 2. Open it from Files. If Android asks, grant that particular app permission to install unknown apps. Tap **Install**, then revoke the temporary permission.

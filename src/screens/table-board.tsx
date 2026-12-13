@@ -1,7 +1,10 @@
 import { View, Pressable } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { Club, Diamond, Spade, Play } from '@/components/icons';
-import { geometry, Seating, type Size } from '@/components/seating';
+import { Seating, type TableSize } from '@/components/seating';
+import { type geometry, seatAngle, labelWidth, type Size } from '@/components/table-layout';
+import { Facing } from '@/components/facing';
+import { PotChips } from './pot-chips';
 import { T } from '@/components/ui';
 import { type State, board } from '@/engine/model';
 import { status } from '@/engine/game';
@@ -61,7 +64,7 @@ function Card({ small = false, muted = false }: { small?: boolean; muted?: boole
     </View>
   );
 }
-function Badge({ s, id, size }: { s: State; id: number; size: Size }) {
+function Badge({ s, id, size, angle }: { s: State; id: number; size: TableSize; angle: number }) {
   const { t, p, move, arcade } = useDesign();
   const q = s.players[id],
     won = s.result?.won[id] ?? 0,
@@ -88,121 +91,146 @@ function Badge({ s, id, size }: { s: State; id: number; size: Size }) {
             : !s.result && q.street
               ? 'In ' + q.street
               : '';
+  const height = size.seatHeight;
+  const tilted = angle % 180 !== 0;
+  const label = labelWidth(angle, height - 5, 41 * p.font * (p.large ? 1.18 : 1), 88);
+  const condensed = tilted && label < 70;
   return (
     <View
       style={[
+        row,
         center,
         {
           width: '98%',
+          height: p.facePlayer ? Math.min(95, height - 3) : undefined,
           maxHeight: '100%',
           backgroundColor: t.surface,
           borderWidth: highlight ? 2 : 1,
           borderColor: highlight ? t.gold : t.edge,
           borderRadius: t.radius,
           boxShadow: highlight ? '0 0 11px ' + t.shade : t.shadow,
-          paddingHorizontal: 3,
+          paddingHorizontal: compact ? 3 : 6,
           paddingVertical: compact ? 1 : 4,
+          gap: compact ? 3 : 5,
           opacity: out ? 0.78 : 1,
         },
       ]}
     >
-      <View style={[row, { gap: compact ? 2 : 4, maxWidth: '100%' }]}>
-        <View
-          style={[
-            center,
-            {
-              width: d,
-              height: d,
-              borderWidth: highlight ? 2 : 1,
-              borderRadius: d,
-              borderColor: highlight ? t.gold : t.muted,
-              backgroundColor: color,
-            },
-          ]}
+      <Facing
+        angle={angle}
+        style={{
+          width: d,
+          height: d,
+          borderWidth: highlight ? 2 : 1,
+          borderRadius: d,
+          borderColor: highlight ? t.gold : t.muted,
+          backgroundColor: color,
+        }}
+      >
+        {active ? (
+          <Play size={14} color="#10131c" fill="#10131c" />
+        ) : (
+          <T size={12} bold color={out ? t.ink : '#10131c'}>
+            {out ? '×' : fold ? '╱' : p.accessible || !p.names ? id + 1 : ''}
+          </T>
+        )}
+      </Facing>
+      <View style={{ flex: 1, ...center }}>
+        <Facing
+          angle={angle}
+          testID={'seat-text-' + id}
+          style={{ width: tilted ? Math.max(50, label) : '100%' }}
         >
-          {active ? (
-            <Play size={14} color="#10131c" fill="#10131c" />
-          ) : (
-            <T size={12} bold color={out ? t.ink : '#10131c'}>
-              {out ? '×' : fold ? '╱' : p.accessible || !p.names ? id + 1 : ''}
-            </T>
-          )}
-        </View>
-        <View style={{ flexShrink: 1 }}>
           {(p.names || highlight || out || (!p.counts && !p.hands && !p.stacks)) && (
             <T
               one
-              size={compact ? (active ? 13 : 12) : active ? 15 : 13}
+              size={condensed ? 11 : compact ? (active ? 13 : 12) : active ? 15 : 13}
               bold
               color={highlight ? t.gold : t.ink}
+              style={{ maxWidth: '100%' }}
             >
               {q.name}
             </T>
           )}
           {p.counts && (
-            <T one size="micro">
+            <T one size={condensed ? 10 : 'micro'} style={{ maxWidth: '100%' }}>
               {q.stack}
             </T>
           )}
-        </View>
-        {p.stacks && count > 0 && (
-          <View style={{ height: 25, width: 16 }}>
-            {Array.from({ length: count }, (_, i) => (
-              <View key={i} style={{ position: 'absolute', bottom: i * 3 }}>
-                <Chip color={arcade ? color : undefined} />
-              </View>
-            ))}
-          </View>
-        )}
-        {p.hands && !out && (!fold || p.folded) && (
-          <Animated.View
-            key={s.hand}
-            entering={move ? FadeInDown.delay(id * 32).duration(260) : undefined}
-            style={{ flexDirection: 'row', transform: [{ rotate: fold ? '38deg' : '-9deg' }] }}
-          >
-            <Card small muted={fold} />
-            <View style={{ marginLeft: -8, transform: [{ rotate: '15deg' }] }}>
-              <Card small muted={fold} />
+          {(!!tag || !!blind || s.dealer === id) && (
+            <View style={[row, { gap: condensed ? 2 : 4, maxWidth: '100%' }]}>
+              {id === s.dealer && (
+                <T bold size={condensed ? 9 : 10} color={t.gold}>
+                  D
+                </T>
+              )}
+              {!!blind && (
+                <View
+                  style={{
+                    borderRadius: 10,
+                    paddingHorizontal: condensed ? 2 : 4,
+                    borderWidth: arcade ? 1 : 0,
+                    borderColor: t.ink,
+                    backgroundColor: blind === 'SB' ? t.small : t.big,
+                  }}
+                >
+                  <T size={condensed ? 9 : 10} bold color="#151528">
+                    {blind}
+                  </T>
+                </View>
+              )}
+              {!!tag && (
+                <T
+                  one
+                  bold
+                  size={condensed ? 9 : 10}
+                  style={{ flexShrink: 1 }}
+                  color={fold ? t.danger : t.gold}
+                >
+                  {tag}
+                </T>
+              )}
             </View>
-          </Animated.View>
-        )}
+          )}
+        </Facing>
       </View>
-      {(!!tag || !!blind || s.dealer === id) && (
-        <View style={[row, { gap: 4 }]}>
-          {id === s.dealer && (
-            <T bold size={10} color={t.gold}>
-              D
-            </T>
-          )}
-          {!!blind && (
-            <View
-              style={{
-                borderRadius: 10,
-                paddingHorizontal: 5,
-                borderWidth: arcade ? 1 : 0,
-                borderColor: t.ink,
-                backgroundColor: blind === 'SB' ? t.small : t.big,
-              }}
-            >
-              <T size={10} bold color="#151528">
-                {blind}
-              </T>
+      {p.stacks && count > 0 && (
+        <View style={{ height: 25, width: 16 }}>
+          {Array.from({ length: count }, (_, i) => (
+            <View key={i} style={{ position: 'absolute', bottom: i * 3 }}>
+              <Chip color={arcade ? color : undefined} />
             </View>
-          )}
-          {!!tag && (
-            <T one bold size={10} style={{ flexShrink: 1 }} color={fold ? t.danger : t.gold}>
-              {tag}
-            </T>
-          )}
+          ))}
         </View>
+      )}
+      {p.hands && !out && (!fold || p.folded) && (
+        <Animated.View
+          key={s.hand}
+          entering={move ? FadeInDown.delay(id * 32).duration(260) : undefined}
+          style={{ flexDirection: 'row', transform: [{ rotate: fold ? '38deg' : '-9deg' }] }}
+        >
+          <Card small muted={fold} />
+          <View style={{ marginLeft: -8, transform: [{ rotate: '15deg' }] }}>
+            <Card small muted={fold} />
+          </View>
+        </Animated.View>
       )}
     </View>
   );
 }
 export type Flight = { key: number; ids: number[]; out: boolean };
-function Transfer({ flight, size, s }: { flight: Flight; size: Size; s: State }) {
+function Transfer({
+  flight,
+  size,
+  s,
+  slots,
+}: {
+  flight: Flight;
+  size: Size;
+  s: State;
+  slots: ReturnType<typeof geometry>['slots'];
+}) {
   const { p } = useDesign();
-  const { slots } = geometry(size, s.seats.length);
   return (
     <View pointerEvents="none" style={{ position: 'absolute', inset: 0, zIndex: 15 }}>
       {flight.ids.map((id, i) => {
@@ -258,71 +286,145 @@ export function TableBoard({
   moment?: Moment;
   momentKey: number;
 }) {
-  const { t, move } = useDesign();
-  const { list, excess } = pots(s);
+  const { p, move } = useDesign();
+  const angle = p.facePlayer ? seatAngle(s.seats, s.actor) : 0;
   return (
     <Seating
       seats={s.seats}
       players={s.players}
       open={open}
       drop={drop}
-      render={(id, size) => <Badge s={s} size={size} id={id} />}
-      effect={(size) =>
-        move && flight ? <Transfer key={flight.key} flight={flight} size={size} s={s} /> : null
+      render={(id, size) => <Badge s={s} size={size} id={id} angle={angle} />}
+      effect={(size, slots) =>
+        move && flight ? (
+          <Transfer key={flight.key} flight={flight} size={size} s={s} slots={slots} />
+        ) : null
       }
     >
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Pot details"
-        onPress={inspect}
-        style={[center, { width: '48%', maxHeight: '42%', gap: 4, zIndex: moment ? 16 : 0 }]}
-      >
-        {moment ? (
-          <TableMoment s={s} moment={moment} key={momentKey} />
-        ) : (
-          <>
-            <View style={[row, { gap: 6 }]}>
-              <Chip large />
-              <T one bold color={t.gold} size="lead" style={{ flexShrink: 1 }}>
-                {s.result ? 'Won' : 'Pot'} {handTotal(s)}
-              </T>
-              <T one size="micro" style={{ flexShrink: 1 }}>
-                Main {list[0]?.amount ?? 0}
-                {list.length > 1 ? ' + ' + (list.length - 1) + ' side' : ''}
-                {excess ? ' · ' + excess.amount + ' open' : ''}
-              </T>
-            </View>
-            <View style={[row, { gap: 5 }]}>
-              {Array.from({ length: 5 }, (_, i) =>
-                i < board[s.stage] ? (
-                  <Animated.View
-                    key={'revealed' + i}
-                    entering={move ? FadeInDown.duration(230).delay(i < 3 ? i * 80 : 0) : undefined}
-                  >
-                    <Card />
-                  </Animated.View>
-                ) : (
-                  <View
-                    key={i}
-                    style={{
-                      height: 30,
-                      width: 21,
-                      borderRadius: 4,
-                      borderColor: t.muted,
-                      opacity: 0.6,
-                      borderStyle: 'dashed',
-                      borderWidth: 1,
-                    }}
-                  />
-                ),
-              )}
-              <T one size="small" bold>
-                {board[s.stage]} / 5
-              </T>
-            </View>
-          </>
-        )}
-      </Pressable>
+      {(size) => (
+        <TableCenter
+          s={s}
+          angle={angle}
+          size={size}
+          moment={moment}
+          momentKey={momentKey}
+          inspect={inspect}
+        />
+      )}
     </Seating>
+  );
+}
+
+function TableCenter({
+  s,
+  angle,
+  size,
+  moment,
+  momentKey,
+  inspect,
+}: {
+  s: State;
+  angle: number;
+  size: TableSize;
+  moment?: Moment;
+  momentKey: number;
+  inspect: () => void;
+}) {
+  const { t, p, move } = useDesign();
+  const { list, excess } = pots(s);
+  const total = handTotal(s);
+  const compact = size.h < 240 || size.w < 660;
+  const room = p.facePlayer && s.seats.length === 2 ? size.h * 0.72 : size.h - 2 * size.seatHeight;
+  const turned = angle % 180 !== 0;
+  const narrow = p.facePlayer && compact;
+  const cardHeight = narrow ? 20 : 30;
+  const cardWidth = narrow ? 14 : 21;
+  const cards = (
+    <View style={[row, { gap: p.facePlayer ? 3 : 5 }]}>
+      {Array.from({ length: 5 }, (_, i) =>
+        i < board[s.stage] ? (
+          <Animated.View
+            key={'revealed' + i}
+            entering={move ? FadeInDown.duration(230).delay(i < 3 ? i * 80 : 0) : undefined}
+          >
+            <Card small={narrow} />
+          </Animated.View>
+        ) : (
+          <View
+            key={i}
+            style={{
+              height: cardHeight,
+              width: cardWidth,
+              borderRadius: 4,
+              borderColor: t.muted,
+              opacity: 0.6,
+              borderStyle: 'dashed',
+              borderWidth: 1,
+            }}
+          />
+        ),
+      )}
+      {!p.facePlayer && (
+        <T one size="small" bold>
+          {board[s.stage]} / 5
+        </T>
+      )}
+    </View>
+  );
+  const width = Math.max(66, labelWidth(angle, room - 6, 55, 144));
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Pot details"
+      onPress={inspect}
+      style={[center, { width: '48%', height: room, gap: 2, zIndex: moment ? 16 : 0 }]}
+    >
+      {moment ? (
+        <Facing angle={angle} style={{ width: turned ? width : '100%' }} testID="moment-facing">
+          <TableMoment s={s} moment={moment} key={momentKey} compact={turned && width < 140} />
+        </Facing>
+      ) : (
+        <>
+          <View style={[row, center, { gap: compact ? 5 : 10, maxWidth: '100%' }]}>
+            <PotChips amount={total} big={s.big} compact={compact} />
+            <View style={[center, { flexShrink: 1, minWidth: p.facePlayer ? 96 : undefined }]}>
+              <Facing
+                angle={angle}
+                testID="pot-text"
+                style={{ maxWidth: turned ? width : 210, flexShrink: 1 }}
+              >
+                <T
+                  one
+                  bold
+                  color={t.gold}
+                  size={turned && width < 100 ? 14 : 'lead'}
+                  style={{ maxWidth: '100%' }}
+                >
+                  Pot {total}
+                </T>
+                <T one size="micro" style={{ maxWidth: '100%' }}>
+                  Main {list[0]?.amount ?? 0}
+                  {list.length > 1 && !turned ? ' + ' + (list.length - 1) + ' side' : ''}
+                  {excess && !turned ? ' · ' + excess.amount + ' open' : ''}
+                </T>
+                {turned && excess && (
+                  <T one size={10}>
+                    {excess.amount} open
+                  </T>
+                )}
+                {p.facePlayer && (
+                  <T one size={turned && list.length > 1 ? 10 : 11} bold>
+                    {turned && list.length > 1 ? list.length - 1 + ' side · ' : ''}
+                    {board[s.stage]} / 5
+                  </T>
+                )}
+              </Facing>
+            </View>
+            {p.facePlayer && cards}
+          </View>
+          {!p.facePlayer && cards}
+        </>
+      )}
+    </Pressable>
   );
 }

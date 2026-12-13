@@ -72,7 +72,15 @@ function Burst({ color }: { color: string }) {
   );
 }
 
-export function TableMoment({ s, moment }: { s: State; moment: Moment }) {
+export function TableMoment({
+  s,
+  moment,
+  compact = false,
+}: {
+  s: State;
+  moment: Moment;
+  compact?: boolean;
+}) {
   const { t, move, p, arcade } = useDesign();
   const allIn = moment.kind === 'all-in';
   const win = moment.kind === 'win';
@@ -113,28 +121,44 @@ export function TableMoment({ s, moment }: { s: State; moment: Moment }) {
             borderColor: t.gold,
             borderRadius: t.radius,
             maxWidth: '99%',
-            paddingHorizontal: 16,
-            paddingVertical: 5,
+            paddingHorizontal: compact ? 4 : 16,
+            paddingVertical: compact ? 3 : 5,
             boxShadow: '0 0 16px ' + t.shade + '70',
           },
         ]}
       >
         <View style={[row, center, { maxWidth: '100%', gap: 5 }]}>
-          <Icon size={20} color={t.gold} fill={allIn ? t.gold : 'transparent'} />
+          {!compact && <Icon size={20} color={t.gold} fill={allIn ? t.gold : 'transparent'} />}
           <T
             bold
             title
             one
-            size={allIn ? (arcade ? 26 : 23) : 18}
+            size={compact ? 13 : allIn ? (arcade ? 26 : 23) : 18}
             color={t.gold}
             style={{ flexShrink: 1 }}
           >
             {title}
           </T>
         </View>
-        <T bold size="small" one>
-          {detail}
-        </T>
+        {compact && allIn ? (
+          <>
+            <T one bold size={10} style={{ maxWidth: '100%' }}>
+              {moment.name}
+            </T>
+            <T one bold size={10} style={{ maxWidth: '100%' }}>
+              {moment.chips}
+            </T>
+          </>
+        ) : (
+          <T
+            bold
+            size={compact ? 10 : 'small'}
+            one={!compact}
+            style={{ textAlign: 'center', maxWidth: '100%' }}
+          >
+            {detail}
+          </T>
+        )}
       </Animated.View>
     </View>
   );

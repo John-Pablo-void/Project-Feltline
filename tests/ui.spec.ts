@@ -226,11 +226,10 @@ test('separate side-pot winners after a fold-through hand', async ({ page }) => 
   await press('Next hand');
   await expect(page.getByLabel('Seat 1 · Player 1')).toContainText('OUT');
 });
-test('colour, order, blind settings, offline handoff and confirmed action', async ({ page }) => {
+test('colour, order, blind settings, offline play and confirmed action', async ({ page }) => {
   const press = tap(page);
   for (const label of ['Settings', 'Players']) await press(label);
-  for (const label of ['Pass device between turns', 'Confirm betting actions'])
-    await page.getByTestId(label).locator('..').click();
+  await page.getByTestId('Confirm betting actions').locator('..').click();
   for (const label of [
     'Back',
     'Back',
@@ -248,15 +247,14 @@ test('colour, order, blind settings, offline handoff and confirmed action', asyn
     await press(label);
   await page.getByLabel('Hands per level').fill('2');
   await press('Start game');
-  await expect(page.getByText('Ready')).toBeVisible();
+  await expect(page.getByLabel('Seat 4 · Player 4')).toContainText('TURN');
   await page.context().setOffline(true);
-  await press('Ready');
   await press('Fold');
   await press('Cancel');
   expect((await record(page)).cursor).toBe(0);
   await press('Fold');
   await press('Proceed');
-  await expect(page.getByText('Ready')).toBeVisible();
+  await expect(page.getByLabel('Seat 1 · Player 2')).toContainText('TURN');
   const game = await record(page);
   expect(game.setup.rules.every).toBe(2);
   expect(game.setup.players[1]).toEqual({ name: 'Player 1', color: '#e69f00' });
@@ -434,4 +432,96 @@ test('rulebook tiles and topic search', async ({ page }) => {
   await press('Hand rankings');
   await page.getByLabel('Search rules and rankings').last().fill('royal');
   await expect(page.getByText('1. Royal Flush')).toBeVisible();
+});
+
+async function expectFacing(page: Page, degrees: number, seats: number) {
+  const elements = page.locator('[data-testid^="seat-text-"], [data-testid="pot-text"]');
+  await expect(elements).toHaveCount(seats + 1);
+  await expect
+    .poll(() =>
+      elements.evaluateAll((nodes) =>
+        nodes.map((n) => {
+          const m = new DOMMatrix(getComputedStyle(n).transform);
+          return (Math.round(((Math.atan2(m.b, m.a) * 180) / Math.PI + 360) * 10) / 10) % 360;
+        }),
+      ),
+    )
+    .toEqual(Array(seats + 1).fill((degrees + 360) % 360));
+}
+
+test('seat-facing text is opt-in and follows turns, live moves, undo and resume', async ({
+  page,
+}) => {
+  const press = tap(page);
+  await roster(page);
+  await startTable(page);
+  await expectFacing(page, 0, 4);
+  for (const name of ['Menu', 'Settings', 'Interface']) await press(name);
+  await page.getByTestId('Face the active player').locator('..').click();
+  await press('Back');
+  await press('Back');
+  await expectFacing(page, 90, 4);
+  await press('Call 10');
+  await expectFacing(page, 180, 4);
+  await press('Call 10');
+  await expectFacing(page, -90, 4);
+  await press('Call 5');
+  await expectFacing(page, 0, 4);
+  await press('Check');
+  await expectFacing(page, -90, 4);
+  const a = await page.getByLabel('Seat 2 · Player 2').boundingBox();
+  const b = await page.getByLabel('Seat 1 · Player 1').boundingBox();
+  await page.mouse.move(a!.x + a!.width / 2, a!.y + a!.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(b!.x + b!.width / 2, b!.y + b!.height / 2, { steps: 12 });
+  await page.mouse.up();
+  await expect(page.getByLabel('Seat 1 · Player 2')).toContainText('TURN');
+  await expectFacing(page, 180, 4);
+  await press('Undo');
+  await expectFacing(page, -90, 4);
+  await page.goto('/');
+  await press('Saved Games');
+  await press('Resume');
+  await expectFacing(page, -90, 4);
+  for (const name of ['Menu', 'Settings', 'Interface']) await press(name);
+  await page.getByTestId('Face the active player').locator('..').click();
+  await press('Back');
+  await press('Back');
+  await expectFacing(page, 0, 4);
+});
+test('action icons, chip piles, exact pot and diagonal text fit a small ten-seat table', async ({
+  page,
+}) => {
+  const press = tap(page);
+  await page.setViewportSize({ width: 568, height: 320 });
+  await press('Settings');
+  await press('Interface');
+  await page.getByTestId('Face the active player').locator('..').click();
+  await press('Back');
+  await press('Back');
+  await roster(page, 10);
+  await startTable(page);
+  await expectFacing(page, 217.5, 10);
+  for (const name of ['Fold', 'Call 10', 'Raise', 'All-in']) {
+    const button = page.getByRole('button', { name, exact: true });
+    await expect(button.locator('svg')).toHaveCount(1);
+    expect(
+      await button
+        .getByText(name, { exact: true })
+        .evaluate((el) => el.clientWidth >= el.scrollWidth - 1),
+    ).toBeTruthy();
+  }
+  const chips = page.getByTestId('pot-chips').locator('svg g');
+  const before = await chips.count();
+  expect(before).toBeGreaterThan(1);
+  await expect(page.getByText('Pot 15', { exact: true })).toBeVisible();
+  await press('Call 10');
+  await expectFacing(page, -90, 10);
+  expect(await chips.count()).toBeGreaterThan(before);
+  await press('Pot details');
+  await expect(page.getByText(/25 committed/i)).toBeVisible();
+  await press('Close');
+  await press('Undo');
+  await expectFacing(page, 217.5, 10);
+  await expect(chips).toHaveCount(before);
 });

@@ -2,7 +2,7 @@ import { View, ScrollView } from 'react-native';
 import { useState } from 'react';
 import { router } from 'expo-router';
 import Animated, { FadeInUp } from 'react-native-reanimated';
-import { BookOpen, Check, Trophy } from '@/components/icons';
+import { BookOpen, Check, Trophy, ListChecks, Layers } from '@/components/icons';
 import { ranks, type State, type Action } from '@/engine/model';
 import { pots, previewPot } from '@/engine/pots';
 import { Panel, T, Tag, Button } from '@/components/ui';
@@ -58,6 +58,7 @@ export function Showdown({
           </ScrollView>
           <Button
             primary
+            icon={done ? Trophy : Layers}
             label={done ? 'Finish game' : 'Next hand'}
             on={() => (done ? home() : act({ type: 'Next' }))}
           />
@@ -159,6 +160,7 @@ export function Showdown({
         </ScrollView>
         <Button
           primary
+          icon={ListChecks}
           label="Review awards"
           disabled={previews.some(({ issue }) => !!issue)}
           on={() => act({ type: 'Award' })}

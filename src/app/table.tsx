@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { View, ScrollView, Pressable, BackHandler } from 'react-native';
 import { router, useLocalSearchParams, useFocusEffect } from 'expo-router';
-import { Menu, Undo2, Redo2 } from '@/components/icons';
+import { Menu, Undo2, Redo2, Check, ListChecks, Coins } from '@/components/icons';
 import { selectionAsync } from 'expo-haptics';
 import { useAudioPlayer } from 'expo-audio';
 import { TableMenu } from '@/screens/table-menu';
@@ -43,9 +43,7 @@ function Session({ initial }: { initial: Game }) {
   const { t, p, move } = useDesign();
   const [g, set] = useState(initial);
   const { state: s, record: r } = g;
-  const [panel, show] = useState<'menu' | 'key' | 'handoff' | number | null>(
-    s.actor >= 0 && p.handoff ? 'handoff' : null,
-  );
+  const [panel, show] = useState<'menu' | 'key' | number | null>(null);
   const [pending, ask] = useState<Action>();
   const [error, fail] = useState('');
   const [flight, fly] = useState<Flight>();
@@ -104,7 +102,6 @@ function Session({ initial }: { initial: Game }) {
       const ns = next.state;
       if (typeof item === 'number') return;
       if (p.haptics) selectionAsync().catch(() => {});
-      if (ns.actor >= 0 && item.type !== 'Seat' && (p.handoff || !p.auto)) show('handoff');
       const win = ns.result && !s.result;
       const wager = ['Bet', 'Raise', 'Call', 'All-in'].includes(item.type);
       if (win || wager) {
@@ -191,6 +188,7 @@ function Session({ initial }: { initial: Game }) {
           />
           {celebrating ? (
             <Button
+              icon={ListChecks}
               label="View summary"
               on={() => {
                 announce(undefined);
@@ -212,15 +210,6 @@ function Session({ initial }: { initial: Game }) {
           undo={r.cursor ? undo : undefined}
           redo={r.cursor < r.events.length ? redo : undefined}
         />
-      )}
-      {panel === 'handoff' && who && (
-        <Overlay>
-          <Tag>{p.handoff ? 'Pass to' : 'Next turn'}</Tag>
-          <T bold size="title">
-            {who.name}
-          </T>
-          <Button label="Ready" primary on={close} />
-        </Overlay>
       )}
       {pending && (
         <Overlay>
@@ -256,6 +245,7 @@ function Session({ initial }: { initial: Game }) {
             <Button label="Cancel" on={() => ask(undefined)} />
             <Button
               primary
+              icon={pending.type === 'Award' ? Coins : Check}
               label={pending.type === 'Award' ? 'Distribute' : 'Proceed'}
               on={() => perform(pending, true)}
             />

@@ -1,5 +1,19 @@
 # Feltline development log
 
+## 1.2.0 · Turn direction, action icons and pot chips
+
+**Face the active player** is optional in Interface settings. The physical seat layout determines the angle of the on-table text. Off-centre seats along the long edges have diagonal angles for tables of five or more. Applying the transform inside each touch target keeps gestures and the betting controls stable. The angle returns to zero when betting closes. Reduced motion skips the transition.
+
+The action bar pairs icons with the existing text labels. The centre pile uses up to 30 illustrated chips in five stacks. It grows logarithmically with the committed amount measured in big blinds. The displayed total and the breakdown still come directly from the game state. Retired preferences are ignored when loading and dropped on the next settings write. Accepted moves advance directly to the next turn.
+
+### Verification
+
+- TypeScript, ESLint, 24 Node tests and 17 Chromium tests passed. These cover the reading direction for two to ten seats, changing seats mid-hand, undo and resume, chip growth and reversal, button labels and pot details at 568×320.
+- Tested old preferences in Chromium with the previous pause enabled. Play advanced directly, then saving the new preference dropped the old keys and retained Light and reduced motion. Reviewed browser captures at 888×400 and 568×320.
+- Expo exported the Android and iOS Hermes bundles. Gradle built the ARM64 release with version code 3 and the same package and preview signing certificate as versions 1.0 and 1.1. Physical Android testing and iOS signing remain open.
+- Android apksigner verified v2 and v3 signatures. ZIP integrity and alignment checks passed. All files outside META-INF matched Gradle’s output, including the updated Hermes bundle. The 27 native libraries passed the 16 KB ELF segment alignment check.
+- `FELTLINE-1.2-arm64.apk` is 38,719,442 bytes. SHA-256 is `415101eab0e6790a8dadf858ea7fdf2fec8ac0982fb1479bdcbeb80b9e90080f`.
+
 ## 1.1.0 · Setup, showdown and table feedback
 
 The three setup steps start with two players. Before the first deal, the numbered seats define the clockwise roster. After the deal, a display swap leaves the roster untouched. Editing starting chips applies the proposed small blind, big blind and minimum opening bet to the actual rules. All three remain editable.
@@ -68,7 +82,7 @@ Implemented table creation, individual colours, order editor, dealer and first-p
 | --- | --- |
 | npm run typecheck and npm run lint | Both passed |
 | npm test | 17/17 passed including 200 seeded simulations, undo branches, exports and real SQLite files using Node's SQLite driver |
-| Production web export and npm run ui | 12/12 passed in Chromium, including reload, drag, keypad, a chip transfer, winner selection, per-pot distribution, preferences, archive, search, confirmations, storage failure recovery, accessibility preferences and handoff with the network disabled after load |
+| Production web export and npm run ui | 12/12 passed in Chromium, including reload, drag, keypad, a chip transfer, winner selection, per-pot distribution, preferences, archive, search, confirmations, storage failure recovery, accessibility preferences and turn changes with the network disabled after load |
 | Landscape geometry | Ten players at 568×320, 740×360, 932×430 and 1280×720. The middle two include simulated horizontal cutouts of 32 and 54 px per side |
 | Metro and Hermes exports | Android 2,038 modules, 4.5 MB. iOS 2,056 modules, 4.6 MB |
 | Native configuration | Generated Android manifest requests landscape. iOS Info.plist contains both landscape orientations and full screen. EAS profile parser resolved internal Android APK for preview |

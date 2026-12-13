@@ -1,6 +1,17 @@
-import { View, ScrollView } from 'react-native';
+import { View, ScrollView, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useState } from 'react';
-import { Delete } from '@/components/icons';
+import {
+  Delete,
+  Layers,
+  Trophy,
+  CircleX,
+  Check,
+  HandCoins,
+  ChevronsUp,
+  Coins,
+  Zap,
+} from '@/components/icons';
 import { legal, quote } from '@/engine/betting';
 import { board, streets, type State, type Move, type Action } from '@/engine/model';
 import { committed, pots } from '@/engine/pots';
@@ -10,11 +21,16 @@ import { row, grow, useDesign } from '@/theme';
 
 type Ops = { s: State; act: (a: Action) => void };
 export function Bar({ s, act, keypad }: { keypad: () => void } & Ops) {
-  const { t } = useDesign();
+  const { t, p } = useDesign();
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const compact = width - insets.left - insets.right < 710 * p.font * (p.large ? 1.18 : 1);
   if (s.actor < 0)
     return (
       <Button
+        compact={compact}
         primary
+        icon={s.stage === 3 ? Trophy : Layers}
         label={
           s.stage === 3
             ? 'Showdown'
@@ -26,7 +42,7 @@ export function Bar({ s, act, keypad }: { keypad: () => void } & Ops) {
   const l = legal(s);
   return (
     <View style={row}>
-      <View style={{ flex: 1.35 }}>
+      <View style={{ flex: compact ? 1.1 : 1.35 }}>
         <T one bold color={t.gold}>
           {s.players[s.actor].name}
         </T>
@@ -34,15 +50,40 @@ export function Bar({ s, act, keypad }: { keypad: () => void } & Ops) {
           To call {l.call}
         </T>
       </View>
-      <Button label="Fold" danger style={grow} on={() => act({ type: 'Fold' })} />
       <Button
+        compact={compact}
+        label="Fold"
+        icon={CircleX}
+        danger
+        style={grow}
+        on={() => act({ type: 'Fold' })}
+      />
+      <Button
+        compact={compact}
+        icon={l.call ? HandCoins : Check}
         label={l.call ? 'Call ' + l.call : 'Check'}
         primary
         style={{ flex: 1.5 }}
         on={() => act({ type: l.call ? 'Call' : 'Check' })}
       />
-      {l.raise && <Button label={l.kind} style={grow} on={keypad} />}
-      {l.all && <Button label="All-in" style={grow} on={() => act({ type: 'All-in' })} />}
+      {l.raise && (
+        <Button
+          compact={compact}
+          icon={l.kind === 'Raise' ? ChevronsUp : Coins}
+          label={l.kind}
+          style={grow}
+          on={keypad}
+        />
+      )}
+      {l.all && (
+        <Button
+          compact={compact}
+          icon={Zap}
+          label="All-in"
+          style={grow}
+          on={() => act({ type: 'All-in' })}
+        />
+      )}
     </View>
   );
 }
@@ -98,7 +139,7 @@ export function Keypad({ s, act, close }: { s: State; act: (a: Move) => void; cl
         <T size="small">
           Stack {s.players[s.actor].stack} · Left {q.valid ? q.remaining : '—'}
         </T>
-        <Button label="All-in" on={() => act({ type: 'All-in' })} />
+        <Button icon={Zap} label="All-in" on={() => act({ type: 'All-in' })} />
       </ScrollView>
       <View style={{ flex: 1.45, gap: 5, justifyContent: 'center' }}>
         {[
@@ -130,7 +171,7 @@ export function Keypad({ s, act, close }: { s: State; act: (a: Move) => void; cl
         ))}
         <View style={row}>
           <Button style={grow} label="Cancel" on={close} />
-          <Button style={grow} primary label="Confirm" disabled={!q.valid} on={send} />
+          <Button style={grow} primary icon={Check} label="Confirm" disabled={!q.valid} on={send} />
         </View>
       </View>
     </Overlay>

@@ -123,3 +123,13 @@ test('1.0 awards keep their original stacks while replacing an undone award uses
   a.deepEqual(replay(engine, updated.record).state, updated.state);
   a.match(journal(updated.record).text, /Main · A \+20/);
 });
+
+test('upgrading preferences restores known values and drops retired options', () => {
+  const store = open(':memory:');
+  store.configure({ theme: 'Light', removedOption: true });
+  a.deepEqual(store.settings({ theme: 'Dark', facePlayer: false }), {
+    theme: 'Light',
+    facePlayer: false,
+  });
+  store.close();
+});

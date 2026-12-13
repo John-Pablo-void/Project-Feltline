@@ -135,8 +135,7 @@ export const visualDefaults = {
   menu: true,
   rules: true,
   confirm: false,
-  handoff: false,
-  auto: true,
+  facePlayer: false,
   by: false,
 };
 export const Visual = createContext(visualDefaults);
