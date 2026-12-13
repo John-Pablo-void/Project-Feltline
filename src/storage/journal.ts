@@ -1,6 +1,6 @@
 import { streets, ranks, type State, type Action } from '../engine/model';
-import { engine } from '../engine/game';
-import { restoreEvent, type RecordV1 } from './history';
+import { tableReport, statsText } from './statistics';
+import type { RecordV1 } from './history';
 export const potName = (i: number) => (i ? 'Side ' + i : 'Main');
 export const category = (s: State, id: number) => ranks[s.categories[id]]?.[0];
 export function summary(s: State) {
@@ -64,16 +64,16 @@ function describe(s: State, a: Action, next: State) {
   }
 }
 export function journal(r: RecordV1) {
-  let s = engine.start(r.setup);
+  const { rules, players } = r.setup;
   const rows = [
     {
       title: 'Hand 1 · Level 1',
-      text: 'Blinds ' + s.small + ' / ' + s.big + ' · ' + s.players.map((q) => q.name).join(', '),
+      text:
+        'Blinds ' + rules.small + ' / ' + rules.big + ' · ' + players.map((q) => q.name).join(', '),
       result: '',
     },
   ];
-  for (const a of r.events.slice(0, r.cursor)) {
-    const next = restoreEvent(engine, s, a);
+  const report = tableReport(r, (s, a, next) => {
     rows.push({
       title:
         'Hand ' +
@@ -83,14 +83,14 @@ export function journal(r: RecordV1) {
       text: describe(s, a, next),
       result: next.result && !s.result ? summary(next) : '',
     });
-    s = next;
-  }
+  });
   const text = [
     r.name,
     'FELTLINE · fictional chips',
     ...rows.map((v) => [v.title, v.text, v.result].filter(Boolean).join('\n')),
+    statsText(report.players),
     'Balances at last save',
-    ...s.players.map((p) => p.name + ' ' + p.stack),
+    ...report.state.players.map((p) => p.name + ' ' + p.stack),
   ].join('\n\n');
   return { rows: rows.reverse(), text };
 }

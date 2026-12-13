@@ -173,8 +173,8 @@ export default function Settings() {
                     set={(facePlayer) => update({ facePlayer })}
                   />
                   <T size="small">
-                    Turn the text on the felt toward the player taking a turn. Seats and controls
-                    stay in place.
+                    Turn table labels and betting actions toward the active player. Seats and button
+                    positions stay in place.
                   </T>
                 </Panel>
                 <Panel>

@@ -20,13 +20,22 @@ export function restoreEvent(engine: Engine, s: State, a: RecordedAction): State
   }
   return engine.apply(s, a);
 }
-export function replay(engine: Engine, r: RecordV1, cursor = r.cursor): Game {
+export function replay(
+  engine: Engine,
+  r: RecordV1,
+  cursor = r.cursor,
+  visit?: (before: State, action: Action, after: State) => void,
+): Game {
   assert(
     r.version === 1 && Number.isInteger(cursor) && cursor >= 0 && cursor <= r.events.length,
     'Unsupported game version or invalid history.',
   );
   let state = engine.start(r.setup);
-  for (let i = 0; i < cursor; i++) state = restoreEvent(engine, state, r.events[i]);
+  for (let i = 0; i < cursor; i++) {
+    const next = restoreEvent(engine, state, r.events[i]);
+    visit?.(state, r.events[i], next);
+    state = next;
+  }
   return { record: { ...r, cursor }, state };
 }
 export function advance(engine: Engine, g: Game, a: Action): Game {

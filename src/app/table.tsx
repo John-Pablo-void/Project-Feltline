@@ -4,6 +4,7 @@ import { router, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { Menu, Undo2, Redo2, Check, ListChecks, Coins } from '@/components/icons';
 import { selectionAsync } from 'expo-haptics';
 import { useAudioPlayer } from 'expo-audio';
+import { seatAngle } from '@/components/table-layout';
 import { TableMenu } from '@/screens/table-menu';
 import type { Moment } from '@/screens/table-moment';
 import { Surface, T, Overlay, Button, Page, Tag } from '@/components/ui';
@@ -149,6 +150,7 @@ function Session({ initial }: { initial: Game }) {
   const celebrating = moment?.kind === 'win';
   const review = (s.result || s.stage === 4) && !celebrating;
   const who = s.players[s.actor];
+  const angle = p.facePlayer && who ? seatAngle(s.seats, s.actor) : undefined;
   return (
     <Surface style={{ padding: 8, gap: 5 }}>
       <View style={row}>
@@ -176,6 +178,7 @@ function Session({ initial }: { initial: Game }) {
       ) : (
         <>
           <TableBoard
+            angle={angle ?? 0}
             s={s}
             flight={flight}
             moment={moment}
@@ -196,12 +199,22 @@ function Session({ initial }: { initial: Game }) {
               }}
             />
           ) : (
-            !s.result && <Bar s={s} act={perform} keypad={() => show('key')} />
+            !s.result && <Bar s={s} angle={angle} act={perform} keypad={() => show('key')} />
           )}
         </>
       )}
-      {panel === 'key' && <Keypad s={s} close={close} act={perform} />}
-      {typeof panel === 'number' && <Details s={s} id={panel} close={close} />}
+      {panel === 'key' && <Keypad s={s} angle={angle} close={close} act={perform} />}
+      {typeof panel === 'number' && (
+        <Details
+          s={s}
+          id={panel}
+          close={close}
+          stats={() => {
+            close();
+            router.push({ pathname: '/statistics', params: { id: r.id, player: String(panel) } });
+          }}
+        />
+      )}
       {panel === 'menu' && (
         <TableMenu
           id={r.id}
@@ -212,7 +225,7 @@ function Session({ initial }: { initial: Game }) {
         />
       )}
       {pending && (
-        <Overlay>
+        <Overlay angle={angle}>
           <Tag>
             {pending.type === 'Award'
               ? 'Confirm distribution'

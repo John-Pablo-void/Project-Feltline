@@ -2,6 +2,7 @@ import { View, ScrollView, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useState } from 'react';
 import {
+  ChartColumn,
   Delete,
   Layers,
   Trophy,
@@ -12,15 +13,16 @@ import {
   Coins,
   Zap,
 } from '@/components/icons';
+import { Facing } from '@/components/facing';
 import { legal, quote } from '@/engine/betting';
 import { board, streets, type State, type Move, type Action } from '@/engine/model';
 import { committed, pots } from '@/engine/pots';
 import { status } from '@/engine/game';
-import { T, Tag, Button, Overlay } from '@/components/ui';
+import { T, Tag, Button, Overlay, dialogEdge } from '@/components/ui';
 import { row, grow, useDesign } from '@/theme';
 
-type Ops = { s: State; act: (a: Action) => void };
-export function Bar({ s, act, keypad }: { keypad: () => void } & Ops) {
+type Ops = { s: State; angle?: number; act: (a: Action) => void };
+export function Bar({ s, act, keypad, angle }: { keypad: () => void } & Ops) {
   const { t, p } = useDesign();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -29,6 +31,7 @@ export function Bar({ s, act, keypad }: { keypad: () => void } & Ops) {
     return (
       <Button
         compact={compact}
+        angle={angle}
         primary
         icon={s.stage === 3 ? Trophy : Layers}
         label={
@@ -40,18 +43,36 @@ export function Bar({ s, act, keypad }: { keypad: () => void } & Ops) {
       />
     );
   const l = legal(s);
+  const tilted = angle !== undefined && angle % 180 !== 0;
+  const turn = (
+    <>
+      <T one bold color={t.gold} size={tilted ? 'small' : 'body'} style={{ maxWidth: '100%' }}>
+        {s.players[s.actor].name}
+      </T>
+      <T one size="micro" style={{ maxWidth: '100%' }}>
+        To call {l.call}
+      </T>
+    </>
+  );
   return (
     <View style={row}>
       <View style={{ flex: compact ? 1.1 : 1.35 }}>
-        <T one bold color={t.gold}>
-          {s.players[s.actor].name}
-        </T>
-        <T one size="micro">
-          To call {l.call}
-        </T>
+        {angle === undefined ? (
+          turn
+        ) : (
+          <Facing
+            angle={angle}
+            testID="actor-label"
+            fitHeight={60}
+            style={{ alignSelf: 'center', maxWidth: tilted ? 82 : '100%' }}
+          >
+            {turn}
+          </Facing>
+        )}
       </View>
       <Button
         compact={compact}
+        angle={angle}
         label="Fold"
         icon={CircleX}
         danger
@@ -60,6 +81,7 @@ export function Bar({ s, act, keypad }: { keypad: () => void } & Ops) {
       />
       <Button
         compact={compact}
+        angle={angle}
         icon={l.call ? HandCoins : Check}
         label={l.call ? 'Call ' + l.call : 'Check'}
         primary
@@ -69,6 +91,7 @@ export function Bar({ s, act, keypad }: { keypad: () => void } & Ops) {
       {l.raise && (
         <Button
           compact={compact}
+          angle={angle}
           icon={l.kind === 'Raise' ? ChevronsUp : Coins}
           label={l.kind}
           style={grow}
@@ -78,6 +101,7 @@ export function Bar({ s, act, keypad }: { keypad: () => void } & Ops) {
       {l.all && (
         <Button
           compact={compact}
+          angle={angle}
           icon={Zap}
           label="All-in"
           style={grow}
@@ -87,14 +111,32 @@ export function Bar({ s, act, keypad }: { keypad: () => void } & Ops) {
     </View>
   );
 }
-export function Keypad({ s, act, close }: { s: State; act: (a: Move) => void; close: () => void }) {
+export function Keypad({
+  s,
+  act,
+  close,
+  angle,
+}: {
+  s: State;
+  angle?: number;
+  act: (a: Move) => void;
+  close: () => void;
+}) {
   const { p, t } = useDesign(),
     [value, set] = useState(''),
     [by, mode] = useState(p.by && !!s.highest);
   const q = quote(s, Number(value), by);
   const send = () => act({ type: q.kind, to: q.to });
+  const across = Math.abs(dialogEdge(angle)) === 90;
   return (
-    <Overlay style={{ maxWidth: 730, ...row, alignItems: 'stretch' }}>
+    <Overlay
+      angle={angle}
+      style={
+        across
+          ? { maxWidth: 420, height: '100%', maxHeight: 620, gap: 8, padding: 10 }
+          : { maxWidth: 730, ...row, alignItems: 'stretch' }
+      }
+    >
       <ScrollView style={grow} contentContainerStyle={{ gap: 7 }}>
         <T bold one>
           {s.players[s.actor].name} · Pot {committed(s)}
@@ -141,7 +183,7 @@ export function Keypad({ s, act, close }: { s: State; act: (a: Move) => void; cl
         </T>
         <Button icon={Zap} label="All-in" on={() => act({ type: 'All-in' })} />
       </ScrollView>
-      <View style={{ flex: 1.45, gap: 5, justifyContent: 'center' }}>
+      <View style={{ flex: across ? undefined : 1.45, gap: 5, justifyContent: 'center' }}>
         {[
           [1, 2, 3],
           [4, 5, 6],
@@ -177,7 +219,17 @@ export function Keypad({ s, act, close }: { s: State; act: (a: Move) => void; cl
     </Overlay>
   );
 }
-export function Details({ s, id, close }: { s: State; id: number; close: () => void }) {
+export function Details({
+  s,
+  id,
+  close,
+  stats,
+}: {
+  s: State;
+  id: number;
+  close: () => void;
+  stats: () => void;
+}) {
   const q = s.players[id],
     { list, excess } = pots(s);
   return (
@@ -227,7 +279,10 @@ export function Details({ s, id, close }: { s: State; id: number; close: () => v
           </>
         )}
       </ScrollView>
-      <Button label="Close" on={close} />
+      <View style={row}>
+        {q && <Button style={grow} icon={ChartColumn} label="Statistics" on={stats} />}
+        <Button primary style={grow} label="Close" on={close} />
+      </View>
     </Overlay>
   );
 }

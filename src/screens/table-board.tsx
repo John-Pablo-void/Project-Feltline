@@ -2,7 +2,7 @@ import { View, Pressable } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { Club, Diamond, Spade, Play } from '@/components/icons';
 import { Seating, type TableSize } from '@/components/seating';
-import { type geometry, seatAngle, labelWidth, type Size } from '@/components/table-layout';
+import { type geometry, labelWidth, type Size } from '@/components/table-layout';
 import { Facing } from '@/components/facing';
 import { PotChips } from './pot-chips';
 import { T } from '@/components/ui';
@@ -139,6 +139,7 @@ function Badge({ s, id, size, angle }: { s: State; id: number; size: TableSize; 
         <Facing
           angle={angle}
           testID={'seat-text-' + id}
+          fitHeight={tilted ? height - 6 : undefined}
           style={{ width: tilted ? Math.max(50, label) : '100%' }}
         >
           {(p.names || highlight || out || (!p.counts && !p.hands && !p.stacks)) && (
@@ -271,6 +272,7 @@ function Transfer({
 }
 export function TableBoard({
   s,
+  angle,
   drop,
   open,
   inspect,
@@ -279,6 +281,7 @@ export function TableBoard({
   momentKey,
 }: {
   s: State;
+  angle: number;
   drop: (id: number, to: number) => void;
   open: (id: number) => void;
   inspect: () => void;
@@ -286,8 +289,7 @@ export function TableBoard({
   moment?: Moment;
   momentKey: number;
 }) {
-  const { p, move } = useDesign();
-  const angle = p.facePlayer ? seatAngle(s.seats, s.actor) : 0;
+  const { move } = useDesign();
   return (
     <Seating
       seats={s.seats}

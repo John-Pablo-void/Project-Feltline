@@ -41,3 +41,4 @@ export { default as CircleX } from 'lucide-react-native/icons/circle-x';
 export { default as ChevronsUp } from 'lucide-react-native/icons/chevrons-up';
 export { default as HandCoins } from 'lucide-react-native/icons/hand-coins';
 export { default as ListChecks } from 'lucide-react-native/icons/list-checks';
+export { default as ChartColumn } from 'lucide-react-native/icons/chart-column';

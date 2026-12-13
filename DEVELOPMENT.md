@@ -1,5 +1,19 @@
 # Feltline development log
 
+## 1.3.0 · Betting controls and player statistics
+
+The table, action labels, icons, acting player's name and amount to call share one angle from the physical seat. The touch areas remain fixed. Rotating content scales to fit the bar, including during turns. Dialogs align with the nearest edge. For side seats, the keypad places the amount above the number pad and respects landscape safe areas.
+
+**Statistics** opens from the table menu, an individual seat or saved history. The report visits each event up to the undo cursor during replay and counts each settlement once. It uses the original payouts of older saves. Only players dealt into that hand accumulate results. Bets are measured after uncalled chips have been returned. The 20-hand chart keeps a starting point and up to 20 results. The history export includes totals from the same calculation.
+
+### Verification
+
+- TypeScript, ESLint, 27 Node tests and 19 Chromium tests passed. Coverage includes betting control angles over a full orbit, diagonal seats, live seat changes, a rotated raise and confirmation at 568×320, and statistics after undo, redo, restart and seat selection.
+- Checked the screen and text export for a five-player game with 24 completed hands and an open hand. Each net result agreed with the settled stack change. A player with two shared wins in 12 wins had a win rate of 50%, received 1,975 chips and bet 840 for a net gain of 1,135.
+- Exported Android and iOS Hermes bundles. Built the Android ARM64 release with version code 4. The preview signing certificate matches 1.2 with SHA-256 `23bb720607542b3e3c8cd0f313c52660fdaae8eec9bc00bd66cc1e025f2b65bf`. Physical Android testing and iOS signing remain open.
+- Verified v2 and v3 signatures, ZIP integrity, 16 KB alignment, all 27 native libraries and the bundled JavaScript. Files outside META-INF matched Gradle’s output.
+- `FELTLINE-1.3-arm64.apk` is 38,731,730 bytes. SHA-256 is `46d8e1a6eb5c55f0c1d8d93907cef1646c5a756ef7c37aea98c247e6b16defa1`.
+
 ## 1.2.0 · Turn direction, action icons and pot chips
 
 **Face the active player** is optional in Interface settings. The physical seat layout determines the angle of the on-table text. Off-centre seats along the long edges have diagonal angles for tables of five or more. Applying the transform inside each touch target keeps gestures and the betting controls stable. The angle returns to zero when betting closes. Reduced motion skips the transition.

@@ -430,13 +430,23 @@ test('rulebook tiles and topic search', async ({ page }) => {
   await expect(page.getByText('Showdown and ties')).toBeVisible();
   await press('Back');
   await press('Hand rankings');
-  await page.getByLabel('Search rules and rankings').last().fill('royal');
+  await expect(page.getByText('Comparing hands')).toBeVisible();
+  await page
+    .getByRole('textbox', { name: 'Search rules and rankings' })
+    .filter({ visible: true })
+    .fill('royal');
+  await expect(page.getByText('2. Straight Flush', { exact: true })).toHaveCount(0);
   await expect(page.getByText('1. Royal Flush')).toBeVisible();
 });
 
-async function expectFacing(page: Page, degrees: number, seats: number) {
-  const elements = page.locator('[data-testid^="seat-text-"], [data-testid="pot-text"]');
-  await expect(elements).toHaveCount(seats + 1);
+async function expectFacing(page: Page, degrees: number, seats: number, enabled = true) {
+  const elements = page.locator(
+    '[data-testid^="seat-text-"], [data-testid="pot-text"], [data-testid="action-label"], [data-testid="actor-label"]',
+  );
+  await expect(page.getByTestId('action-label')).toHaveCount(enabled ? 4 : 0);
+  await expect(page.getByTestId('actor-label')).toHaveCount(enabled ? 1 : 0);
+  const count = seats + 1 + (enabled ? 5 : 0);
+  await expect(elements).toHaveCount(count);
   await expect
     .poll(() =>
       elements.evaluateAll((nodes) =>
@@ -446,7 +456,7 @@ async function expectFacing(page: Page, degrees: number, seats: number) {
         }),
       ),
     )
-    .toEqual(Array(seats + 1).fill((degrees + 360) % 360));
+    .toEqual(Array(count).fill((degrees + 360) % 360));
 }
 
 test('seat-facing text is opt-in and follows turns, live moves, undo and resume', async ({
@@ -455,7 +465,7 @@ test('seat-facing text is opt-in and follows turns, live moves, undo and resume'
   const press = tap(page);
   await roster(page);
   await startTable(page);
-  await expectFacing(page, 0, 4);
+  await expectFacing(page, 0, 4, false);
   for (const name of ['Menu', 'Settings', 'Interface']) await press(name);
   await page.getByTestId('Face the active player').locator('..').click();
   await press('Back');
@@ -487,7 +497,7 @@ test('seat-facing text is opt-in and follows turns, live moves, undo and resume'
   await page.getByTestId('Face the active player').locator('..').click();
   await press('Back');
   await press('Back');
-  await expectFacing(page, 0, 4);
+  await expectFacing(page, 0, 4, false);
 });
 test('action icons, chip piles, exact pot and diagonal text fit a small ten-seat table', async ({
   page,
@@ -524,4 +534,94 @@ test('action icons, chip piles, exact pot and diagonal text fit a small ten-seat
   await press('Undo');
   await expectFacing(page, 217.5, 10);
   await expect(chips).toHaveCount(before);
+});
+
+test('rotated keypad and confirmations stay tappable from a side seat on a small phone', async ({
+  page,
+}) => {
+  const press = tap(page);
+  await page.setViewportSize({ width: 568, height: 320 });
+  await press('Settings');
+  await press('Interface');
+  await page.getByTestId('Face the active player').locator('..').click();
+  await press('Back');
+  await press('Players');
+  await page.getByTestId('Confirm betting actions').locator('..').click();
+  await press('Back');
+  await press('Back');
+  await roster(page);
+  await startTable(page);
+  await expectFacing(page, 90, 4);
+  async function dialog(degrees: number) {
+    const box = page.getByTestId('oriented-dialog').last();
+    await expect(box).toBeInViewport({ ratio: 0.99 });
+    const angle = await box.evaluate((el) => {
+      const m = new DOMMatrix(getComputedStyle(el).transform);
+      return Math.round((Math.atan2(m.b, m.a) * 180) / Math.PI);
+    });
+    expect((angle + 360) % 360).toBe((degrees + 360) % 360);
+  }
+  await press('Raise');
+  await dialog(90);
+  for (const name of ['1', '0', '0', 'Confirm']) await press(name);
+  await expect(page.getByText('Raise to 100?')).toBeVisible();
+  await dialog(90);
+  await press('Proceed');
+  await expectFacing(page, 180, 4);
+  await press('Call 100');
+  await dialog(180);
+  await press('Proceed');
+  await expectFacing(page, -90, 4);
+  await press('Raise');
+  await dialog(-90);
+  await press('Cancel');
+  await press('Call 95');
+  await press('Proceed');
+  await expectFacing(page, 0, 4);
+  await press('Call 90');
+  await press('Proceed');
+  await expectFacing(page, -90, 4);
+  for (const name of ['Check', 'Bet'])
+    await expect(
+      page.getByRole('button', { name, exact: true }).getByTestId('action-label'),
+    ).toBeVisible();
+  await press('Bet');
+  await dialog(-90);
+  await press('Cancel');
+  expect((await record(page)).cursor).toBe(4);
+});
+
+test('statistics follow settled hands from seat, menu and saved history, including undo', async ({
+  page,
+}) => {
+  const press = tap(page);
+  await page.setViewportSize({ width: 568, height: 320 });
+  await roster(page, 2);
+  await startTable(page);
+  await press('Fold');
+  await press('View summary');
+  await press('Menu');
+  await press('Statistics');
+  await expect(page.getByText('Home game · 1 completed hand')).toBeVisible();
+  await expect(page.getByTestId('stat-Hands won')).toHaveText('Hands won1');
+  await expect(page.getByTestId('stat-Total bet')).toHaveText('Total bet5');
+  await expect(page.getByTestId('stat-Win rate')).toHaveText('Win rate100%');
+  await expect(page.getByText('1000 → 1005')).toBeVisible();
+  await page.getByRole('tab', { name: 'Stats for Player 1' }).click();
+  await expect(page.getByTestId('stat-Folds')).toHaveText('Folds1');
+  await expect(page.getByText('1000 → 995')).toBeVisible();
+  for (const name of ['Back', 'Undo', 'Seat 2 · Player 2', 'Statistics']) await press(name);
+  await expect(page.getByText('Home game · 0 completed hands')).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Stats for Player 2' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect(page.getByTestId('stat-Total bet')).toHaveText('Total bet0');
+  await expect(page.getByText('Finish a hand to see the stack history.')).toBeVisible();
+  for (const name of ['Back', 'Redo', 'Menu', 'Save and exit']) await press(name);
+  await expect(page).toHaveURL(/\/$/);
+  await page.reload();
+  for (const name of ['Saved Games', 'History & summaries', 'Statistics']) await press(name);
+  await expect(page.getByTestId('stat-Received')).toHaveText('Received10');
+  await expect(page.getByText('1000 → 1005')).toBeVisible();
 });

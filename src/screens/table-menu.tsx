@@ -3,6 +3,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { Button, Overlay, T } from '@/components/ui';
 import {
+  ChartColumn,
   Undo2,
   Redo2,
   BookOpen,
@@ -46,8 +47,11 @@ export function TableMenu({ id, undo, redo, home, close }: MenuProps) {
       icon: History,
       on: () => router.push({ pathname: '/history', params: { id } }),
     },
-    { label: 'Undo', icon: Undo2, on: undo },
-    { label: 'Redo', icon: Redo2, on: redo },
+    {
+      label: 'Statistics',
+      icon: ChartColumn,
+      on: () => router.push({ pathname: '/statistics', params: { id } }),
+    },
     { label: 'Save and exit', icon: Save, on: home },
     { label: 'Main menu', icon: Home, on: home },
   ];
@@ -86,13 +90,36 @@ export function TableMenu({ id, undo, redo, home, close }: MenuProps) {
             icon={icon}
             label={label}
             style={control}
-            disabled={!on}
             on={() => {
               close();
-              on?.();
+              on();
             }}
           />
         ))}
+        <View style={row}>
+          <Button
+            only
+            label="Undo"
+            icon={Undo2}
+            disabled={!undo}
+            style={{ ...grow, minHeight }}
+            on={() => {
+              close();
+              undo?.();
+            }}
+          />
+          <Button
+            only
+            label="Redo"
+            icon={Redo2}
+            disabled={!redo}
+            style={{ ...grow, minHeight }}
+            on={() => {
+              close();
+              redo?.();
+            }}
+          />
+        </View>
       </ScrollView>
       <View style={row}>
         <Button

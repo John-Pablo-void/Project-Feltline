@@ -1,16 +1,25 @@
 # Project Feltline
 
-**[Download FELTLINE 1.2 for Android (APK, 37 MiB)](https://github.com/John-Pablo-void/Project-Feltline/raw/refs/heads/android-apk/FELTLINE-1.2-arm64.apk)** · [Release notes and checksum](https://github.com/John-Pablo-void/Project-Feltline/releases/tag/v1.2.0-preview)
+**[Download FELTLINE 1.3 for Android (APK, 37 MiB)](https://github.com/John-Pablo-void/Project-Feltline/raw/refs/heads/android-apk/FELTLINE-1.3-arm64.apk)** · [Release notes and checksum](https://github.com/John-Pablo-void/Project-Feltline/releases/tag/v1.3.0-preview)
 
-Sign in to GitHub with access to this private repository. This preview requires Android 7.0 or later on a 64-bit ARM phone. If the download does not start, [open the APK file page](https://github.com/John-Pablo-void/Project-Feltline/blob/android-apk/FELTLINE-1.2-arm64.apk) and select **Download raw file**.
+Sign in to GitHub with access to this private repository. This preview requires Android 7.0 or later on a 64-bit ARM phone. If the download does not start, [open the APK file page](https://github.com/John-Pablo-void/Project-Feltline/blob/android-apk/FELTLINE-1.3-arm64.apk) and select **Download raw file**.
 
 **FELTLINE · Texas Hold’em Table Manager** is a landscape, offline scorekeeper for a physical game with 2–10 players. Deal your own cards. The app keeps track of action, fictional chips and the board count. It compares the hand categories you enter. Players check their physical cards for kickers and ties. Chips have no cash value.
 
 ## Table display
 
-**Settings → Interface → Face the active player** turns the player labels, balances, blind markers, pot information and table notices toward the active seat. This is off by default. Larger tables use diagonal angles for off-centre seats. The action bar, header, menus and touch targets stay in place. Dragging a seat during play changes the reading direction while preserving betting order. When nobody has a turn, the text returns to its normal orientation. Reduced motion changes the direction instantly.
+**Settings → Interface → Face the active player** turns table labels, betting buttons’ text and icons, and the amount to call toward the active seat. This is off by default. Larger tables use diagonal angles for off-centre seats. The action buttons stay in place so their touch targets remain predictable. The keypad and confirmation dialog face the nearest table edge to keep the number grid easy to tap. Dragging a seat during play changes the reading direction while preserving betting order. When nobody has a turn, the text returns to its normal orientation. Reduced motion changes the direction instantly.
 
 The pile of chips in the middle grows as the pot increases relative to the big blind. Stack sizes are illustrative. Read the number beside the pile for the exact amount, or tap the centre to see contributions, side pots and unmatched bets.
+
+## Player statistics
+
+Open **Table menu → Statistics** to see players in order of net chips. Tap a name for details or open **Statistics** directly from a seat. For past games, choose **Saved Games → History & summaries → Statistics**. The text export includes these totals.
+
+- Each table has its own statistics. They reflect completed hands up to the current undo position. Undo, redo and reopening a saved game all use the same history.
+- A player who receives a share of any pot wins that hand once, even if they collect multiple pots. **Shared wins** counts hands where the player split at least one pot. Win rate uses only hands dealt to that player.
+- **Total bet** includes blinds and excludes unmatched chips returned to the player. **Net** equals chips received minus total bet. **Best gain** is the largest positive net gain in one hand.
+- The chart shows the player's stack over their last 20 completed hands. Totals cover all their completed hands at this table.
 
 ## Use at the table
 
@@ -58,7 +67,7 @@ npm run ui
 npx expo export --platform android --platform ios --output-dir dist-native
 ```
 
-The browser tests use Python 3 to serve dist/ on 127.0.0.1 port 4076. With Chromium already installed use `CHROMIUM=/usr/bin/chromium npm run ui` instead of downloading a browser. Regenerate dist/ after source changes. The UI tests cover drag and tap behaviour, keypad, turn-based text rotation, pot stacks, results, side pots, history, restart, preferences, archive operations and landscape viewports. Simulated edge padding exercises constrained layouts. It does not emulate OS insets or system gestures. Native bundle export checks Metro and Hermes compilation only. See [DEVELOPMENT.md](DEVELOPMENT.md) for the run log.
+The browser tests use Python 3 to serve dist/ on 127.0.0.1 port 4076. With Chromium already installed use `CHROMIUM=/usr/bin/chromium npm run ui` instead of downloading a browser. Regenerate dist/ after source changes. The UI tests cover drag and tap behaviour, keypad and confirmation orientation, action label rotation, player statistics, pot stacks, results, side pots, history, restart, preferences, archive operations and landscape viewports. Simulated edge padding exercises constrained layouts. It does not emulate OS insets or system gestures. Native bundle export checks Metro and Hermes compilation only. See [DEVELOPMENT.md](DEVELOPMENT.md) for the run log.
 
 ## Android APK using EAS
 
@@ -75,7 +84,7 @@ Run init once to link the project. The preview profile explicitly requests an in
 
 ### Install on your phone
 
-The supplied **FELTLINE-1.2-arm64.apk** is a locally built release preview for 64-bit ARM phones with Android 7.0 (API 24) or later. It uses the same package and preview signing certificate as 1.0 and 1.1, with Android version code 3. Install over your previous preview to keep local games. See DEVELOPMENT.md for the exact file and certificate digests. The signing key is separate from the source archive. A later EAS release with a different signature will require removing this preview first, which can erase game data. For long-running tables, use a build signed with a key that you control and can reuse.
+The supplied **FELTLINE-1.3-arm64.apk** is a locally built release preview for 64-bit ARM phones with Android 7.0 (API 24) or later. It uses the same package and preview signing certificate as 1.0, 1.1 and 1.2, with Android version code 4. Install over your previous preview to keep local games. See DEVELOPMENT.md for the exact file and certificate digests. The signing key is separate from the source archive. A later EAS release with a different signature will require removing this preview first, which can erase game data. For long-running tables, use a build signed with a key that you control and can reuse.
 
 1. Use the download link above on your phone, or copy the APK to Downloads. Verify that you trust its source and signature.
 2. Open it from Files. If Android asks, grant that particular app permission to install unknown apps. Tap **Install**, then revoke the temporary permission.
@@ -129,7 +138,7 @@ npx eas-cli@latest build --platform ios --profile production --wait
 - **src/engine/game.ts** starts hands and applies deterministic transitions. It copies mutable state before changing it. The moving button skips eliminated seats. On entry into heads-up the next live player after the prior BB takes the BB. In heads-up the dealer posts SB and acts first pre-flop. With rotation off, the button stays unless its holder goes out.
 - **src/engine/betting.ts** owns move legality, raise quotes, posting and reopening. The pre-flop bring-in is the BB even if the BB is short, except when only one stack can respond. The post-flop opening minimum is the larger of the configured opening and current BB. Short raises preserve the last full increment. An already acting player, including a checker, must face at least that much cumulative increase to raise again. When every opponent is all-in, the last live stack may match or fold if chips are owed. No further raises are possible.
 - **src/engine/pots.ts** slices contributions at distinct levels. Folded chips stay, adjacent slices with the same eligible players merge, and a single contributor's unmatched amount is returned when betting closes. The preview and final award share one category comparison per pot. Odd chips go to tied winners in logical order beginning immediately after the button, independently per pot. Every transition checks the sum of stacks plus outstanding chips. After distribution, contributions are retained for reporting only.
-- **src/storage/** persists the initial setup, event array, undo cursor and metadata in one versioned SQLite key per game. Web QA uses localStorage. The cursor moves by replay, including across hand boundaries. A new move after undo asks before replacing the redo branch. The current view updates only after storage succeeds. Configuration uses its own key. Rank-aware award events are marked when saved. Older distributions replay with 1.0 rules, including in history exports. Unknown game versions fail closed.
+- **src/storage/** persists the initial setup, event array, undo cursor and metadata in one versioned SQLite key per game. Web QA uses localStorage. The cursor moves by replay, including across hand boundaries. A new move after undo asks before replacing the redo branch. The current view updates only after storage succeeds. Configuration uses its own key. Rank-aware award events are marked when saved. Older distributions replay with 1.0 rules, including in history exports. Unknown game versions fail closed. The statistics screen and text export derive their totals from the same replay function, without changing the saved format.
 - **src/app/** contains Expo Router screens. **src/screens/** separates table presentation, keypad and showdown. **src/components/** and **src/theme.ts** supply layout, motion, gesture and appearance primitives. Reanimated and Gesture Handler handle motion independently of the ledger. Expo UI supplies switches. Assets are original illustrations, textures and sound. Font and icon licence notices are in About and src/licenses.json.
 
 All tables start with equal stacks of up to 1,000,000 whole chips per player. Fixed increases add the specified step to SB and twice that to BB. Multipliers are whole percentages of the previous level, rounded up independently. The final level repeats when BB reaches the total table supply. The blind schedule advances on starting the next hand after the selected interval.

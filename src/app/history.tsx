@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Share, FlatList, Platform } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
-import { Share2 } from '@/components/icons';
+import { router, useLocalSearchParams } from 'expo-router';
+import { Share2, ChartColumn } from '@/components/icons';
 import { Page, T, Panel, Button, Tag } from '@/components/ui';
 import { disk } from '@/storage/preferences';
 import { journal } from '@/storage/journal';
@@ -41,7 +41,17 @@ export default function History() {
     <Page
       title="Game history"
       scroll={false}
-      tools={<Button icon={Share2} label="Export" on={send} />}
+      tools={
+        <>
+          <Button
+            small
+            icon={ChartColumn}
+            label="Statistics"
+            on={() => router.push({ pathname: '/statistics', params: { id } })}
+          />
+          <Button small icon={Share2} label="Export" on={send} />
+        </>
+      }
     >
       {!!error && <T>{error}</T>}
       <FlatList

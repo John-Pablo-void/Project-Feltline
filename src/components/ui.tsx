@@ -13,10 +13,11 @@ import {
   Platform,
   KeyboardAvoidingView,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { router } from 'expo-router';
+import { Facing } from './facing';
 import { ChevronLeft, ChevronRight, type LucideIcon } from '@/components/icons';
 import { useDesign, center, row, grow, type as sizes } from '@/theme';
 
@@ -75,6 +76,7 @@ export function Button({
   disabled = false,
   style,
   big = false,
+  angle,
   compact = false,
   small = false,
   plain = false,
@@ -88,6 +90,7 @@ export function Button({
   disabled?: boolean;
   style?: ViewStyle;
   big?: boolean;
+  angle?: number;
   compact?: boolean;
   small?: boolean;
   plain?: boolean;
@@ -100,6 +103,30 @@ export function Button({
   const r = t.radius;
   const solid = primary && p.theme === 'Light';
   const fill = plain ? 'transparent' : primary ? t.gold : t.button;
+  const tilted = angle !== undefined && angle % 180 !== 0;
+  const content = (
+    <>
+      {Icon && (
+        <Icon
+          color={accent}
+          size={(big ? 24 : compact || tilted ? 16 : 19) * p.scale}
+          strokeWidth={2}
+        />
+      )}
+      {!only && (
+        <T
+          one
+          bold
+          size={big ? 'lead' : small || compact || tilted ? 'small' : 'body'}
+          color={ink}
+          style={big ? grow : { flexShrink: 1 }}
+        >
+          {label}
+        </T>
+      )}
+      {big && <ChevronRight size={19} color={accent} />}
+    </>
+  );
   return (
     <Pressable
       accessibilityRole="button"
@@ -112,7 +139,7 @@ export function Button({
       onPressOut={() => press(false)}
       style={[
         {
-          minHeight: (small ? 38 : 46) * p.scale,
+          minHeight: angle !== undefined ? 66 : (small ? 38 : 46) * p.scale,
           minWidth: small ? 38 : 46,
           opacity: disabled ? 0.42 : down ? 0.8 : 1,
         },
@@ -149,21 +176,22 @@ export function Button({
             },
           ]}
         >
-          {Icon && (
-            <Icon color={accent} size={(big ? 24 : compact ? 16 : 19) * p.scale} strokeWidth={2} />
-          )}
-          {!only && (
-            <T
-              one
-              bold
-              size={big ? 'lead' : small || compact ? 'small' : 'body'}
-              color={ink}
-              style={big ? grow : { flexShrink: 1 }}
+          {angle === undefined ? (
+            content
+          ) : (
+            <Facing
+              angle={angle}
+              testID="action-label"
+              fitHeight={58}
+              style={{
+                flexDirection: tilted ? 'column' : 'row',
+                gap: tilted ? 2 : 6,
+                maxWidth: '100%',
+              }}
             >
-              {label}
-            </T>
+              {content}
+            </Facing>
           )}
-          {big && <ChevronRight size={19} color={accent} />}
         </LinearGradient>
       </Animated.View>
     </Pressable>
@@ -328,8 +356,21 @@ export function Page({
     </Surface>
   );
 }
-export function Overlay({ children, style }: Content) {
+// Match the nearest table edge to preserve the shape of the keypad.
+export function dialogEdge(angle = 0) {
+  return Math.round(angle / 90) * 90;
+}
+export function Overlay({ children, style, angle = 0 }: Content & { angle?: number }) {
   const { move } = useDesign();
+  const bounds = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const edge = dialogEdge(angle);
+  const across = Math.abs(edge) === 90;
+  const width = bounds.height - insets.top - insets.bottom - 20;
+  const height = bounds.width - insets.left - insets.right - 20;
+  const panel = (
+    <Panel style={{ maxHeight: '100%', width: '100%', maxWidth: 540, ...style }}>{children}</Panel>
+  );
   return (
     <Animated.View
       entering={move ? FadeIn.duration(140) : undefined}
@@ -339,9 +380,23 @@ export function Overlay({ children, style }: Content) {
         { backgroundColor: '#010b10cf', padding: 8, zIndex: 100 },
       ]}
     >
-      <Panel style={{ maxHeight: '100%', width: '100%', maxWidth: 540, ...style }}>
-        {children}
-      </Panel>
+      {edge === 0 ? (
+        panel
+      ) : (
+        <View
+          testID="oriented-dialog"
+          style={[
+            center,
+            {
+              width: across ? width : '100%',
+              height: across ? height : '100%',
+              transform: [{ rotate: edge + 'deg' }],
+            },
+          ]}
+        >
+          {panel}
+        </View>
+      )}
     </Animated.View>
   );
 }
