@@ -947,12 +947,51 @@ test('private card submission, central display, payout, manual fallback and hist
     await click(g, 'Check');
     await click(h, 'Check');
   }
+  await click(h, 'Enter cards', 'Manual showdown', 'Enter cards', 'Scan');
+  await click(h, 'Whole card');
+  await expect(h.getByText(/Both opposite corners/)).toBeVisible();
+  await click(h, 'Corner');
+  const corner = await h.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 200;
+    canvas.height = 303;
+    const c = canvas.getContext('2d')!;
+    c.fillStyle = '#fffcf6';
+    c.fillRect(0, 0, 200, 303);
+    c.fillStyle = '#112232';
+    c.textAlign = 'center';
+    c.font = 'bold 128px "Liberation Serif"';
+    c.fillText('A', 100, 136);
+    c.font = '105px "Liberation Serif"';
+    c.fillText('♠', 100, 255);
+    return canvas.toDataURL('image/jpeg', 0.91).split(',')[1];
+  });
+  const choosePhoto = async () => {
+    const pick = h.waitForEvent('filechooser');
+    await click(h, 'Choose photo');
+    await (
+      await pick
+    ).setFiles({
+      name: 'index.jpg',
+      mimeType: 'image/jpeg',
+      buffer: Buffer.from(corner, 'base64'),
+    });
+    await expect(h.getByRole('button', { name: 'Add card' })).toBeVisible();
+  };
+  await choosePhoto();
+  await expect(h.getByLabel('Remove A of spades')).toHaveCount(0);
+  await expect(g.getByText('A♠', { exact: true })).toHaveCount(0);
+  await expect(tv.getByText('A♠', { exact: true })).toHaveCount(0);
+  await click(h, 'Scan again');
+  await choosePhoto();
+  await click(h, 'Add card');
+  await expect(h.getByLabel('Remove A of spades')).toBeVisible();
+  await click(h, 'Scan');
+  await choosePhoto();
+  await expect(h.getByRole('button', { name: 'Add card' })).toBeDisabled();
   await click(
     h,
-    'Enter cards',
-    'Manual showdown',
-    'Enter cards',
-    'A of spades',
+    'Enter manually',
     'K of spades',
     'J of spades',
     '♥ Hearts',

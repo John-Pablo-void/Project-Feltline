@@ -1,10 +1,10 @@
 # Project Feltline
 
-**[Download FELTLINE 1.6 for Android (APK, 44 MiB)](https://github.com/John-Pablo-void/Project-Feltline/raw/refs/heads/android-apk/FELTLINE-1.6-arm64.apk)** · [Release notes and checksum](https://github.com/John-Pablo-void/Project-Feltline/releases/tag/v1.6.0-preview)
+**[Download FELTLINE 1.6.1 for Android (APK, 44 MiB)](https://github.com/John-Pablo-void/Project-Feltline/raw/refs/heads/android-apk/FELTLINE-1.6.1-arm64.apk)** · [Release notes and checksum](https://github.com/John-Pablo-void/Project-Feltline/releases/tag/v1.6.1-preview)
 
-This preview requires Android 7.0 or later on a 64-bit ARM phone. If the download does not start, [open the APK file page](https://github.com/John-Pablo-void/Project-Feltline/blob/android-apk/FELTLINE-1.6-arm64.apk) and select **Download raw file**.
+This preview requires Android 7.0 or later on a 64-bit ARM phone. If the download does not start, [open the APK file page](https://github.com/John-Pablo-void/Project-Feltline/blob/android-apk/FELTLINE-1.6.1-arm64.apk) and select **Download raw file**.
 
-FELTLINE is an offline, landscape table manager for physical poker games with fictional chips. Install the update over the previous preview to keep local games. The 1.6 preview uses the same room protocol as 1.5.x. Update every device to 1.6 to see the same seat positions. See the [roadmap](ROADMAP.md) and [verification log](DEVELOPMENT.md).
+FELTLINE is an offline, landscape table manager for physical poker games with fictional chips. Install the update over the previous preview to keep local games. The 1.6.1 preview uses the same room protocol as 1.5.x. Update every device to 1.6 or later to see the same seat positions. See the [roadmap](ROADMAP.md) and [verification log](DEVELOPMENT.md).
 
 ## Explore the menus
 
@@ -58,7 +58,23 @@ If a room is unreachable, allow local network access and check that all phones a
 
 The host device needs all live hands in memory to compare them. Use a host you trust. Each player receives their own draft and the board. The game saves only the exposed winning combinations and board for completed automatic showdowns. Losing hole cards and camera photos are excluded. Pausing discards unconfirmed cards.
 
-**Scan** on a phone is an optional beta. Centre one upright card corner on a light background with the rank above its suit, then tap **Read card**. The offline reader suggests one card at a time. Review it, choose **Add card** or **Enter manually**, then check the full set before confirming. Unusual type, reflections, low light and rotation can affect accuracy. Denying camera access leaves code and card entry available.
+### Read a card offline
+
+At a multi-phone showdown, choose **Enter cards → Scan**. The host can scan community cards and each player can scan their own cards. Single-phone showdown stays manual. The reader is an optional beta for one card at a time.
+
+1. Choose **Corner** to frame an upright rank above its suit, or **Whole card** to fit one card tightly in the frame. Whole card checks both opposite corners. Both must be visible and agree.
+2. Choose **Use camera → Read card**, or **Choose photo** for a cropped JPEG or PNG up to 16 MB. Photo selection works without camera access. The device processes images locally. The room receives card values only when you confirm your set.
+3. Check both rank and suit. Choose **Add card**, **Scan again** or **Enter manually**. A duplicate in your selection or the visible board cannot be added. If glare, tilt, ornate lettering or a nonstandard deck confuses the reader, try the corner alone or use manual entry.
+
+![Whole card in Casino, corner in Light, confirmation in Mirage, and board entry in Dark](docs/scanner-1.6.1.png)
+
+### Check photos from your deck
+
+[Download the offline card checker](https://github.com/John-Pablo-void/Project-Feltline/raw/refs/heads/android-apk/FELTLINE-1.6.1-card-check.zip). Extract **FELTLINE-card-check.html** and open it in a current desktop browser. Pick **Whole cards** or **Upright corners** and select a ZIP or individual JPEGs and PNGs. Use one framing style per batch. The checker uses the app's classifier with browser image decoding. Resizing, camera framing and compression can differ on a phone.
+
+- Standard unencrypted ZIPs up to 1 GiB are supported. Each run checks up to 2,000 photos of up to 16 MB each. The first 200 have previews.
+- File names or parent folders such as `As.jpg`, `10H.png` and `Queen of Clubs/001.jpg` supply optional labels. Check inferred labels. An unlabelled read needs visual review. Unreadable images count as rescans.
+- **Save report** exports a JSON file with counts and expected and suggested card values, excluding filenames and images. No upload is required. The report can still reveal cards, so keep it private during play.
 
 ### Spectators and computers
 
@@ -158,7 +174,7 @@ npm run ui
 npx expo export --platform android --platform ios --output-dir dist-native
 ```
 
-The card-reader regression test renders synthetic JPEGs with DejaVu Sans, DejaVu Serif, Liberation Sans and Liberation Serif. Install these fonts to reproduce the Linux font coverage. On a modified reader, run `npm run ui -- tests/recognition.spec.ts`. After changing the built-in reference shapes, use `CHROMIUM=/usr/bin/chromium node scripts/card-templates.cjs` to regenerate the occupancy masks and rerun the tests.
+Run `npm run card-check` to build the standalone checker at `dist/card-check.html`. The card-reader regression test renders synthetic JPEGs with DejaVu Sans, DejaVu Serif, Liberation Sans and Liberation Serif. Install these fonts to reproduce the Linux font coverage. On a modified reader, run `npm run ui -- tests/recognition.spec.ts tests/card-check.spec.ts`. After changing the built-in reference shapes, use `CHROMIUM=/usr/bin/chromium node scripts/card-templates.cjs` to regenerate the occupancy masks and rerun the tests.
 
 The LAN integration test needs a JDK with java and javac on PATH and TCP port 42839 free on loopback. It runs the Android Java socket implementation with the same TypeScript protocol as the app. The browser tests use Python 3 to serve dist/ on 127.0.0.1 port 4076. With Chromium already installed use `CHROMIUM=/usr/bin/chromium npm run ui` instead of downloading a browser. Regenerate dist/ after source changes. The UI tests cover drag and tap behaviour, keypad and confirmation orientation, action label rotation, player statistics, pot stacks, results, side pots, history, restart, preferences, archive operations and landscape viewports. Simulated edge padding exercises constrained layouts. It does not emulate OS insets or system gestures. Native bundle export checks Metro and Hermes compilation only. See [DEVELOPMENT.md](DEVELOPMENT.md) for the run log.
 
@@ -177,7 +193,7 @@ Run init once to link the project. The preview profile explicitly requests an in
 
 ### Install on your phone
 
-The supplied **FELTLINE-1.6-arm64.apk** is a locally built release preview for 64-bit ARM phones with Android 7.0 (API 24) or later. It uses the same package and preview signing certificate as previews 1.0–1.5.1, with Android version code 8. Install over your previous preview to keep local games. See DEVELOPMENT.md for the exact file and certificate digests. The signing key is separate from the source archive. A later EAS release with a different signature will require removing this preview first, which can erase game data. For long-running tables, use a build signed with a key that you control and can reuse.
+The supplied **FELTLINE-1.6.1-arm64.apk** is a locally built release preview for 64-bit ARM phones with Android 7.0 (API 24) or later. It uses the same package and preview signing certificate as previews 1.0–1.6.0, with Android version code 9. Install over your previous preview to keep local games. See DEVELOPMENT.md for the exact file and certificate digests. The signing key is separate from the source archive. A later EAS release with a different signature will require removing this preview first, which can erase game data. For long-running tables, use a build signed with a key that you control and can reuse.
 
 1. Use the download link above on your phone, or copy the APK to Downloads. Verify that you trust its source and signature.
 2. Open it from Files. If Android asks, grant that particular app permission to install unknown apps. Tap **Install**, then revoke the temporary permission.

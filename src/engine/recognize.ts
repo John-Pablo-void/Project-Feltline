@@ -1,92 +1,265 @@
 import templates from './templates.json';
 import { values } from './cards';
 import { assert } from './model';
-type Image = { width: number; height: number; data: Uint8Array };
-const retry =
-  'Centre the upright rank and suit on white, in even light. Try again or enter manually.';
-// Isolated top-left index, with rank above suit. Reject weak matches instead of guessing.
-export function recognize({ width: w, height: h, data }: Image) {
-  const pixels = w * h;
-  assert(w >= 30 && h >= 50 && pixels <= 1000000 && data.length === 4 * pixels, retry);
-  const levels = new Uint8Array(pixels),
-    hist = new Uint32Array(256);
-  for (let i = 0; i < pixels; i++) {
-    const j = 4 * i;
-    levels[i] = Math.round(data[j] * 0.25 + data[j + 1] * 0.55 + data[j + 2] * 0.2);
-    hist[levels[i]]++;
-  }
-  function quantile(n: number) {
-    let k = 0;
-    for (let i = 0; i < 256; i++) {
-      k += hist[i];
-      if (k >= pixels * n) return i;
+
+export type CardImage = { width: number; height: number; data: Uint8Array | Uint8ClampedArray };
+const retry = 'Keep one complete rank above its suit in the frame. Try again or enter manually.';
+const unsure = 'Unclear card. Hold steady, avoid glare and try again.';
+const refs = Object.entries(templates).map(([key, samples]) => ({
+  key,
+  masks: samples.map((s) => Uint8Array.from(s.split('').map(Number))),
+}));
+
+// Estimate the paper near each mark. A single global threshold loses the red
+// suit in a shadow or mistakes a dark table edge for part of the rank.
+function inkMask({ width: w, height: h, data }: CardImage) {
+  const size = Math.max(4, Math.round(Math.min(w, h) / 11));
+  const cols = Math.ceil(w / size),
+    rows = Math.ceil(h / size);
+  const light = new Uint8Array(cols * rows);
+  const ink = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x,
+        j = i * 4;
+      const level = (data[j] * 3 + data[j + 1] * 6 + data[j + 2]) / 10;
+      ink[i] = 255 - ((255 - level) * data[j + 3]) / 255;
+      const k = Math.floor(y / size) * cols + Math.floor(x / size);
+      if (ink[i] > light[k]) light[k] = ink[i];
     }
-    return 255;
-  }
-  const paper = quantile(0.8),
-    ink = quantile(0.035);
-  assert(paper - ink > 45, retry);
-  const threshold = ink + (paper - ink) * 0.53;
-  const bands: { top: number; end: number }[] = [];
-  for (let y = 0; y < h; y++) {
-    // A pointed spade starts with just a couple of pixels. Cropping those
-    // flattens its tip into a club. Require adjacent ink to ignore speckles.
-    let inkPair = false;
-    for (let x = 1; x < w; x++) {
-      const i = y * w + x;
-      if (levels[i - 1] < threshold && levels[i] < threshold) {
-        inkPair = true;
-        break;
-      }
+  for (let ty = 0; ty < rows; ty++)
+    for (let tx = 0; tx < cols; tx++) {
+      let paper = 0;
+      for (let y = Math.max(0, ty - 1); y <= Math.min(rows - 1, ty + 1); y++)
+        for (let x = Math.max(0, tx - 1); x <= Math.min(cols - 1, tx + 1); x++)
+          paper = Math.max(paper, light[y * cols + x]);
+      const cutoff = paper - Math.max(36, paper * 0.34);
+      for (let y = ty * size; y < Math.min(h, (ty + 1) * size); y++)
+        for (let x = tx * size; x < Math.min(w, (tx + 1) * size); x++) {
+          const i = y * w + x;
+          ink[i] = ink[i] < cutoff ? 1 : 0;
+        }
     }
-    if (!inkPair) continue;
-    const band = bands.at(-1);
-    if (band && y - band.end < Math.max(2, h * 0.015)) band.end = y;
-    else bands.push({ top: y, end: y });
-  }
-  const parts = bands.filter((b) => b.end - b.top > h * 0.1);
-  assert(parts.length === 2, retry);
-  function match({ top, end }: (typeof parts)[number], rank: boolean) {
+  return ink;
+}
+
+type Mark = { left: number; right: number; top: number; bottom: number; points: Int32Array };
+// Flood fill instead of treating every row of dark pixels as a letter. Keep
+// narrow spade tips, discard isolated dust and never match a clipped symbol.
+function components(mask: Uint8Array, w: number, h: number) {
+  const queue = new Int32Array(mask.length);
+  const marks: Mark[] = [];
+  for (let i = 0; i < mask.length; i++) {
+    if (mask[i] !== 1) continue;
     let left = w,
       right = 0,
-      red = 0,
-      area = 0;
-    for (let x = 0; x < w; x++) {
-      let n = 0;
-      for (let y = top; y <= end; y++) {
-        const i = y * w + x;
-        if (levels[i] < threshold) {
-          n++;
-          area++;
-          if (data[i * 4] > data[i * 4 + 1] + 35) red++;
+      top = h,
+      bottom = 0,
+      n = 1;
+    queue[0] = i;
+    mask[i] = 2;
+    for (let pos = 0; pos < n; pos++) {
+      const index = queue[pos],
+        x = index % w,
+        y = Math.floor(index / w);
+      left = Math.min(x, left);
+      right = Math.max(x, right);
+      top = Math.min(top, y);
+      bottom = Math.max(bottom, y);
+      for (let r = Math.max(0, y - 1); r <= Math.min(h - 1, y + 1); r++)
+        for (let c = Math.max(0, x - 1); c <= Math.min(w - 1, x + 1); c++) {
+          const next = r * w + c;
+          if (mask[next] === 1) {
+            mask[next] = 2;
+            queue[n++] = next;
+          }
         }
-      }
-      if (n > 1) {
-        left = Math.min(left, x);
-        right = Math.max(right, x);
-      }
     }
-    assert(right - left > 6, retry);
-    const choices = rank ? values : red > area * 0.4 ? 'hd' : 'cs';
-    const scores = [...choices]
-      .map((key) => {
-        const refs: string[] = (templates as Record<string, string[]>)[key];
-        const dist = Math.min(
-          ...refs.map((ref) => {
-            let diff = 0;
-            for (let i = 0; i < 252; i++) {
-              const x = left + Math.floor((((i % 14) + 0.5) * (right - left + 1)) / 14);
-              const y = top + Math.floor(((Math.floor(i / 14) + 0.5) * (end - top + 1)) / 18);
-              if (levels[y * w + x] < threshold !== (ref[i] === '1')) diff++;
-            }
-            return diff;
-          }),
-        );
-        return { key, dist };
-      })
-      .sort((a, b) => a.dist - b.dist);
-    assert(scores[0].dist < 70 && scores[1].dist - scores[0].dist >= 3, retry);
-    return scores[0].key;
+    if (
+      left === 0 ||
+      top === 0 ||
+      right === w - 1 ||
+      bottom === h - 1 ||
+      n < Math.max(14, w * h * 0.001) ||
+      bottom - top < 6
+    ) {
+      for (let pos = 0; pos < n; pos++) mask[queue[pos]] = 0;
+      continue;
+    }
+    marks.push({ left, right, top, bottom, points: queue.slice(0, n) });
   }
-  return match(parts[0], true) + match(parts[1], false);
+  return marks.sort((a, b) => a.top - b.top);
+}
+
+function join(a: Mark, b: Mark): Mark {
+  const points = new Int32Array(a.points.length + b.points.length);
+  points.set(a.points);
+  points.set(b.points, a.points.length);
+  return {
+    points,
+    left: Math.min(a.left, b.left),
+    right: Math.max(a.right, b.right),
+    top: Math.min(a.top, b.top),
+    bottom: Math.max(a.bottom, b.bottom),
+  };
+}
+
+function redFraction(m: Mark, data: CardImage['data']) {
+  let red = 0;
+  for (let i = 0; i < m.points.length; i++) {
+    const j = m.points[i] * 4;
+    if (data[j] > data[j + 1] * 1.3 + 14 && data[j] > data[j + 2] * 1.15 + 8) red++;
+  }
+  return red / m.points.length;
+}
+
+// Rotate only the sample grid, leaving the camera pixels untouched. Average
+// four subpixels per cell so JPEG edges do not flip entire template cells.
+function sample(m: Mark, w: number, h: number, mask: Uint8Array, angle: number) {
+  const c = Math.cos(angle),
+    s = Math.sin(angle);
+  let minX = Infinity,
+    minY = Infinity,
+    maxX = -Infinity,
+    maxY = -Infinity;
+  for (let i = 0; i < m.points.length; i++) {
+    const pixel = m.points[i],
+      x = pixel % w,
+      y = Math.floor(pixel / w);
+    const u = x * c + y * s,
+      v = y * c - x * s;
+    minX = Math.min(minX, u);
+    minY = Math.min(minY, v);
+    maxX = Math.max(maxX, u);
+    maxY = Math.max(maxY, v);
+  }
+  const dx = (maxX - minX + 1) / 14,
+    dy = (maxY - minY + 1) / 18;
+  const cells = new Float32Array(252);
+  for (let j = 0; j < 36; j++)
+    for (let i = 0; i < 28; i++) {
+      const u = minX - 0.5 + ((i + 0.5) * dx) / 2,
+        v = minY - 0.5 + ((j + 0.5) * dy) / 2;
+      const x = Math.round(u * c - v * s),
+        y = Math.round(u * s + v * c);
+      if (x >= 0 && y >= 0 && x < w && y < h && mask[y * w + x])
+        cells[(j >> 1) * 14 + (i >> 1)] += 0.25;
+    }
+  return cells;
+}
+
+function readPair(image: CardImage, mask: Uint8Array, rank: Mark, suit: Mark) {
+  const { width: w, height: h, data } = image;
+  const dx = (rank.left + rank.right - suit.left - suit.right) / 2;
+  const dy = (suit.top + suit.bottom - rank.top - rank.bottom) / 2;
+  const angle = Math.atan2(dx, dy);
+  const rh = rank.bottom - rank.top + 1,
+    sh = suit.bottom - suit.top + 1;
+  assert(
+    Math.abs(angle) < 0.49 && dy > 0 && dy < 2 * (rh + sh) && rh >= 0.55 * sh && rh <= 3 * sh,
+    retry,
+  );
+  const red = redFraction(suit, data);
+  assert(Math.abs(red - redFraction(rank, data)) < 0.45, unsure);
+  function match(mark: Mark, choices: string) {
+    const choicesByScore = refs
+      .filter((v) => choices.includes(v.key))
+      .map((ref) => ({ ...ref, score: Infinity }));
+    const angles = [angle, angle - 0.07, angle + 0.07];
+    if (Math.abs(angle) < 0.2) angles.push(0);
+    for (const a of angles) {
+      const cells = sample(mark, w, h, mask, a);
+      for (const ref of choicesByScore)
+        for (const template of ref.masks) {
+          let diff = 0;
+          for (let i = 0; i < cells.length; i++) {
+            const d = cells[i] - template[i];
+            diff += d * d;
+          }
+          ref.score = Math.min(ref.score, diff);
+        }
+    }
+    const [best, other] = choicesByScore.sort((a, b) => a.score - b.score);
+    assert(best.score < 58 && other.score - best.score >= 4, unsure);
+    return best.key;
+  }
+  return match(rank, values) + match(suit, red > 0.45 ? 'hd' : 'cs');
+}
+
+function readCorner(image: CardImage) {
+  const { width: w, height: h } = image;
+  const mask = inkMask(image);
+  const marks = components(mask, w, h);
+  assert(marks.length >= 2 && marks.length <= 4, retry);
+  // A thin club or spade stem can be disconnected in a low-resolution scan.
+  let suit = marks.pop()!;
+  const head = marks.at(-1)!;
+  if (
+    marks.length >= 2 &&
+    suit.bottom - suit.top < (head.bottom - head.top) * 0.34 &&
+    suit.top - head.bottom < (head.bottom - head.top) * 0.13 &&
+    suit.left >= head.left &&
+    suit.right <= head.right
+  ) {
+    suit = join(marks.pop()!, suit);
+  }
+  assert(marks.length <= 2, retry);
+  if (marks.length === 2) {
+    const [a, b] = marks;
+    assert(b.top - a.top < (a.bottom - a.top) * 0.65 && b.bottom > a.top, retry);
+  }
+  const rank = marks.length === 2 ? join(marks[0], marks[1]) : marks[0];
+  const result = readPair(image, mask, rank, suit);
+  assert(marks.length === 1 || result[0] === 'T', unsure);
+  return result;
+}
+
+export type ScanMode = 'corner' | 'whole';
+export const frame = {
+  corner: { scale: 0.7, aspect: 0.66, width: 200 },
+  whole: { scale: 0.87, aspect: 0.71, width: 420 },
+};
+
+// Extract one index at a time. The bottom-right one is upside down, so
+// reading from the last pixel backwards turns it upright without a full copy.
+function cornerOf(image: CardImage, opposite: boolean) {
+  const width = Math.round(image.width * 0.32),
+    height = Math.round(image.height * 0.37);
+  const data = new Uint8Array(width * height * 4);
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) {
+      const p = y * image.width + x;
+      const source = 4 * (opposite ? image.width * image.height - p - 1 : p);
+      const dest = 4 * (y * width + x);
+      for (let i = 0; i < 4; i++) data[dest + i] = image.data[source + i];
+    }
+  return { width, height, data };
+}
+
+export function recognize(image: CardImage, mode: ScanMode = 'corner') {
+  const { width: w, height: h, data } = image;
+  assert(
+    Number.isInteger(w) &&
+      Number.isInteger(h) &&
+      w >= 30 &&
+      h >= 50 &&
+      w * h <= 1000000 &&
+      data.length === w * h * 4,
+    retry,
+  );
+  if (mode === 'corner') return readCorner(image);
+  assert(
+    w >= 180 && h >= 240 && w / h > 0.5 && w / h < 0.91,
+    'Choose a portrait photo of one whole card.',
+  );
+  const align = 'Fit both opposite corners in the frame or switch to Corner.';
+  let top, bottom;
+  try {
+    top = readCorner(cornerOf(image, false));
+    bottom = readCorner(cornerOf(image, true));
+  } catch {
+    throw Error(align);
+  }
+  assert(top === bottom, 'The two corners disagree. Check the card or try Corner.');
+  return top;
 }

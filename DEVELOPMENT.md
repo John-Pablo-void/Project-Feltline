@@ -1,5 +1,23 @@
 # Feltline development log
 
+## 1.6.1 · Offline card reader
+
+- The scanner estimates local paper brightness, extracts connected ink marks and compensates for small rotations before comparing rank and suit shapes. It accounts for two-part tens and detached suit stems. Whole-card mode requires independent matching reads of both opposite corners. No training images are bundled.
+- The system picker accepts JPEG and PNG files. The app removes temporary copies it created and keeps the original photo. The existing card-selection flow requires an explicit review, then confirmation of the board or hand. No storage format or room protocol changes.
+- The optional ZIP checker bundles the same classifier with a local browser decoder. Its only ZIP dependency is for development. It reads image entries in memory, bounds decoded entry bytes, uses text for filenames and excludes filenames and photos from exported reports. Camera and browser resampling can differ.
+- The web room transport ignores late heartbeats after page teardown. On-device TCP transport is unchanged.
+
+### Verification on 2026-12-14
+
+- TypeScript, ESLint, 52 Node tests, the Android TCP integration test and 36 Playwright tests passed. The browser checks include photo selection, a rescan, duplicate blocking, privacy before confirmation, manual input, settlement and the offline ZIP report. Reviewed the scanner in all four themes at 844×390 and in Light at 568×320.
+- Regression fixtures cover 208 clean and 104 tilted or shaded JPEG corners, 52 whole cards, a missing corner and a mismatched pair. The two negative whole-card examples both required a rescan.
+- Exploratory comparison on 676 generated corner JPEGs across 13 rendering conditions gave 279 correct, 12 incorrect and 385 rescans on 1.6.0. On 1.6.1 the same batch gave 671 correct, no incorrect suggestions and five rescans. This batch informed tuning. It cannot establish accuracy on unseen decks.
+- A separate 66,608,762-byte ZIP contained 52 synthetic 1520×2160 whole-card JPEGs with paper noise. The standalone checker ran with network disabled after page load. It matched 51 labels and requested a rescan for 10♠. No physical photos were included in these checks. Real camera alignment, exposure, OS picker behavior and installation over an older build still need device tests.
+- Exported web and iOS JavaScript bundles. Verified the signed Android release against the Gradle output, including 66 source files in the Metro map, the Hermes bundle and 30 aligned ARM64 libraries. The application ID is `com.johnpablovoid.feltline`, version code 9. Both v2 and v3 signatures verified against the previous preview certificate.
+- Certificate SHA-256 is `23bb720607542b3e3c8cd0f313c52660fdaae8eec9bc00bd66cc1e025f2b65bf`.
+- `FELTLINE-1.6.1-arm64.apk` is 46,315,202 bytes. SHA-256 is `67aa299f370045ebd505803d5deb325928e75259b7b1464dfde978c2a23c63fb`.
+- `FELTLINE-1.6.1-card-check.zip` contains only the standalone HTML file. SHA-256 is `2f114020541f290fffc51c3efcf6d154c58becb987441f15b404de2209ac38b4`.
+
 ## 1.6.0 · Menus and seating
 
 - Settings previews the selected theme, table, cards and chips. The Rulebook has a chapter index and ten example hands. Multi-phone uses separate illustrated actions for each role. Profiles pair a player card with lifetime results. Saved Games shows the table layout with the latest seat colours.

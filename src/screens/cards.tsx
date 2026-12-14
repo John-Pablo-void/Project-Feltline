@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Eye, EyeOff } from '@/components/icons';
 import { Scanner } from './scanner';
-import { AppState, Platform, View, Pressable, ScrollView, useWindowDimensions } from 'react-native';
+import type { ScanMode } from '@/engine/recognize';
+import { AppState, View, Pressable, ScrollView, useWindowDimensions } from 'react-native';
 import { Button, Tag, T, Panel, Overlay } from '@/components/ui';
 import { row, grow, useDesign, center } from '@/theme';
 import { deck, suits, holeCount, communityCount, type Show } from '@/engine/cards';
@@ -85,7 +86,8 @@ export function CardTable({
   const { t } = useDesign(),
     { width } = useWindowDimensions();
   const host = room.me === room.host;
-  const [scan, camera] = useState(false),
+  const [mode, changeMode] = useState<ScanMode>('corner'),
+    [scan, camera] = useState(false),
     [candidate, suggest] = useState('');
   const [editing, edit] = useState(false),
     [selected, set] = useState<string[]>([]),
@@ -262,9 +264,7 @@ export function CardTable({
               )}
             </ScrollView>
             <View style={row}>
-              {Platform.OS !== 'web' && selected.length < count && (
-                <Button small label="Scan" on={() => camera(true)} />
-              )}
+              {selected.length < count && <Button small label="Scan" on={() => camera(true)} />}
               {!!count && (
                 <Button small label="Clear" disabled={!selected.length} on={() => set([])} />
               )}
@@ -294,6 +294,8 @@ export function CardTable({
       </Panel>
       {scan && (
         <Scanner
+          mode={mode}
+          changeMode={changeMode}
           close={() => camera(false)}
           select={(c) => {
             camera(false);
@@ -306,12 +308,24 @@ export function CardTable({
           <Tag>Check card · {nameOf(candidate)}</Tag>
           <Faces list={[candidate]} />
           <T>
-            Compare this suggestion with your card. Use manual selection if it’s wrong or already in
-            play.
+            {selected.includes(candidate) || e?.board.includes(candidate)
+              ? 'Already in play. Choose a different card.'
+              : !deck(v).includes(candidate)
+                ? 'This card is not in this deck.'
+                : 'Check the rank and suit before adding. The photo stays on this device.'}
           </T>
           <View style={row}>
-            <Button label="Enter manually" on={() => suggest('')} />
+            <Button small label="Enter manually" on={() => suggest('')} />
             <Button
+              small
+              label="Scan again"
+              on={() => {
+                suggest('');
+                camera(true);
+              }}
+            />
+            <Button
+              small
               label="Add card"
               primary
               disabled={

@@ -3,16 +3,18 @@ import type { Packet, Transport } from './protocol';
 export function network(): Transport {
   const random = () => crypto.getRandomValues(new Uint8Array(24));
   const id = Array.from(random()).join('-');
-  let bus: BroadcastChannel;
+  let bus: BroadcastChannel | undefined;
   let host = false;
   const peers = new Set<string>();
   function send(peer: string, kind: Packet['kind'], data = '') {
-    bus.postMessage({ to: host ? 'guest' : 'host', peer, kind, data });
+    // A final heartbeat can run between pagehide and the tab being destroyed.
+    bus?.postMessage({ to: host ? 'guest' : 'host', peer, kind, data });
   }
   function stop() {
     if (!bus) return;
     for (const peer of peers) send(peer, 'close');
     bus.close();
+    bus = undefined;
     window.removeEventListener('pagehide', stop);
     peers.clear();
   }

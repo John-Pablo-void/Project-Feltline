@@ -1,6 +1,6 @@
 # FELTLINE development roadmap
 
-**Current milestone · Android 1.6.0 preview, version code 8.** This update keeps the 1.5.0 room protocol and version 1 game records. The next milestone is testing the preview on physical devices. See [DEVELOPMENT.md](DEVELOPMENT.md) for the verification log and [README.md](README.md) for the user guide.
+**Current milestone · Android 1.6.1 preview, version code 9.** This update keeps the 1.5.0 room protocol and version 1 game records. The next milestone is testing the preview on physical devices. See [DEVELOPMENT.md](DEVELOPMENT.md) for the verification log and [README.md](README.md) for the user guide.
 
 ## Architecture and order
 
@@ -49,6 +49,14 @@
 - [x] Show player cards and lifetime results together. Show seat colours, date and variant on saved tables.
 - [x] Include Casino, Dark, Light and Mirage when sharing screenshots. Check large text and compact layouts.
 
+## Release 1.6.1 · Offline card reading
+
+- [x] Improve corner reads with uneven light, tilt, noise, two-digit ranks and separated suit stems.
+- [x] Add an optional whole-card check that requires matching opposite corners. Keep explicit review, correction, deck checks and manual fallback.
+- [x] Offer local JPEG and PNG selection without camera access. Keep photos out of multiplayer traffic, persistent records and backups.
+- [x] Provide a separate browser checker for ZIPs and loose photos. Reuse the app classifier and export a report without images or filenames.
+- [ ] Measure reads, mismatches and rescans on labelled physical decks held out from tuning. Include glare, occlusion, variation between printers and nonstandard suits. Validate the preview crop on several camera sensors.
+
 ## Verification and release policy
 
 Run focused tests during each slice, then typecheck, lint, engine/storage tests, Android TCP integration and the browser suite. Check narrow landscape, large display, all four colour themes, reduced motion and labelled controls. Test old saves and malformed or unauthorized messages. Build signed Android milestones with the original package and signing certificate, increasing version codes. Compare the packaged bundle and signature against Gradle output, publish source and APK on GitHub and verify the fetched checksum. Track physical-device gaps separately from simulated results.
@@ -62,7 +70,7 @@ Run focused tests during each slice, then typecheck, lint, engine/storage tests,
 
 ## Next milestone · physical device validation
 
-- [ ] Install over populated 1.4, 1.5.0 and 1.5.1 Android previews and verify the actual OS update, offline launch, OS file picker, restore, sharing and large system fonts.
+- [ ] Install over populated 1.4, 1.5.0, 1.5.1 and 1.6.0 Android previews and verify the actual OS update, offline launch, OS file picker, restore, sharing and large system fonts.
 - [ ] Check top and bottom placement on a real phone with rotation enabled, then verify the same seats after the host reopens a saved room.
 - [ ] Test two or more Android phones and a spectator over Wi-Fi and a hotspot. Cover device sleep, reconnection, haptics, screen rotation, transfer interruption and host process loss.
 - [ ] Check the camera permission prompt, denial, cancellation and repeated scanning on real phones. Measure incorrect suggestions and rejected scans separately across physical decks, lighting, tilt and glare. Keep explicit human confirmation.
@@ -75,3 +83,4 @@ Run focused tests during each slice, then typecheck, lint, engine/storage tests,
 - 2026-12-14 · Resumed release checks. Independent JPEG samples exposed a spade/club error. Preserved narrow suit tips, added a regression test for 208 rendered card corners and reran the signing and compatibility checks. Keep the hardware checks above open.
 - 2026-12-14 · Polished table navigation, hand review, tournament controls and card entry for 1.5.1. Compared four 1.5.0 room saves at all 50 undo positions and verified the complete state for each. Physical device checks remain open.
 - 2026-12-14 · Reworked Settings, Rulebook, room selection, profiles and saved games for 1.6. Added illustrated examples and four-theme previews. Tested all 36 physical layouts for two and three players, including moving the active seat. Kept existing record and protocol versions. Older clients use their default geometry.
+- 2026-12-14 · Verified the 1.6.1 reader on synthetic JPEGs, including tilted corners, dual indices and ambiguous scans. Tested a 66.6 MB generated archive with the browser offline. Physical deck validation remains open.
