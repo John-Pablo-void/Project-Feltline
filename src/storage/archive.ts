@@ -9,6 +9,25 @@ export interface StoragePort {
 const prefix = 'feltline.game.';
 export function archive(db: StoragePort) {
   return {
+    // Navigation hints are local. A failed hint write must never block a game save.
+    rememberTable(id: string, room: boolean) {
+      try {
+        db.set('feltline.recent', JSON.stringify({ id, room }));
+      } catch {
+        /* optional shortcut */
+      }
+    },
+    recent() {
+      try {
+        const value = db.get('feltline.recent');
+        if (!value) return;
+        const { id, room } = JSON.parse(value);
+        const r = this.load(id);
+        if (!r.retired) return { record: r, room: room && r.roomHost !== undefined };
+      } catch {
+        /* Deleted or unreadable tables have no shortcut. */
+      }
+    },
     exists: (id: string) => db.get(prefix + id) !== null,
     stage: (key: string, r: RecordV1) => db.set('feltline.staged.' + key, JSON.stringify(r)),
     discard: (key: string) => db.remove('feltline.staged.' + key),

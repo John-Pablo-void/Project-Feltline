@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
-import { View, Share, Platform } from 'react-native';
+import { View, Share, Platform, ScrollView, useWindowDimensions } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { T, Tag, Page, Panel, Button } from '@/components/ui';
-import { row, grow, wrap, useDesign } from '@/theme';
-import { honors, scorecard } from '@/storage/profiles';
+import { row, grow, useDesign } from '@/theme';
+import { honors, scorecard, standings } from '@/storage/profiles';
 import { signed, tableReport } from '@/storage/statistics';
 import { disk, useSettings } from '@/storage/preferences';
 import { Share2, Trophy } from '@/components/icons';
@@ -12,6 +12,8 @@ export default function Awards() {
     { t } = useDesign(),
     { prefs } = useSettings(),
     [err, fail] = useState('');
+  const { width, fontScale } = useWindowDimensions();
+  const compact = width < 700;
   const report = useMemo(() => {
     try {
       return tableReport(disk.load(id));
@@ -25,12 +27,14 @@ export default function Awards() {
         <T>{report}</T>
       </Page>
     );
-  const sorted = report.players
-    .slice()
-    .sort((a, b) =>
-      a.place && b.place ? a.place - b.place : a.place ? 1 : b.place ? -1 : b.net - a.net,
-    );
-  const win = sorted.find((p) => p.place === 1);
+  const { order, leaders, heading, title } = standings(report);
+  const max = order[0].chips;
+  const stacked =
+    width < 550 ||
+    prefs.large ||
+    prefs.font * fontScale > 1.1 ||
+    order.some((p) => p.chips >= 100000 || Math.abs(p.net) >= 10000 || p.played >= 1000);
+  const numberColumn = { width: compact ? 57 : 74, textAlign: 'right' } as const;
   const message = scorecard(report, prefs.awards);
   async function share() {
     try {
@@ -50,57 +54,135 @@ export default function Awards() {
   return (
     <Page
       title={report.name}
+      scroll={false}
       tools={<Button icon={Share2} label="Share results" primary on={share} />}
     >
       {!!err && <T color={t.danger}>{err}</T>}
-      <Panel style={{ borderColor: t.gold, alignItems: 'center' }}>
-        <View style={row}>
-          <Trophy color={t.gold} />
-          <Tag>
-            {report.hands} {report.hands === 1 ? 'hand' : 'hands'} ·{' '}
-            {win ? 'Champion' : 'Table leader'}
-          </Tag>
-        </View>
-        <T bold title size="title" color={t.gold}>
-          {(win ?? sorted[0]).name}
-        </T>
-        <T>
-          FELTLINE　♠　{report.state.players.filter((p) => p.stack).length} / {sorted.length}{' '}
-          players remaining
-        </T>
-      </Panel>
-      {prefs.awards && (
-        <View style={wrap}>
-          {honors(report).map((q) => (
-            <Panel key={q.label} style={{ flexGrow: 1, flexBasis: '32%' }}>
-              <Tag>{q.label}</Tag>
-              <T bold>{q.names}</T>
-              <T size="small">{q.value}</T>
-            </Panel>
-          ))}
-        </View>
-      )}
-      <Panel>
-        <Tag>Player · wins · net chips</Tag>
-        {sorted.map((p) => (
-          <View key={p.id} style={row}>
-            <T bold style={grow}>
-              {p.place ? '#' + p.place + '   ' : ''}
-              {p.name}
+      <View style={[row, grow, { alignItems: 'stretch' }]}>
+        <ScrollView style={{ width: '38%', flexGrow: 0 }} contentContainerStyle={{ gap: 8 }}>
+          <Panel
+            style={{ borderColor: t.gold, alignItems: 'center', gap: 6, padding: compact ? 9 : 14 }}
+          >
+            <Trophy size={compact ? 25 : 32} color={t.gold} />
+            <Tag>{heading}</Tag>
+            <T bold title size="title" style={{ textAlign: 'center' }} color={t.gold}>
+              {title}
             </T>
-            <T>
-              {p.wins} / {p.played}
+            <T bold>
+              {max} chips{leaders.length > 1 ? ' each' : ''}
             </T>
-            <T
-              bold
-              color={p.net < 0 ? t.danger : t.gold}
-              style={{ minWidth: 80, textAlign: 'right' }}
-            >
-              {signed(p.net)}
+            <T size="small" color={t.muted}>
+              {report.hands} {report.hands === 1 ? 'hand' : 'hands'} ·{' '}
+              {order.filter((p) => p.chips).length}/{order.length} left
             </T>
+          </Panel>
+          {prefs.awards &&
+            honors(report).map((q) => (
+              <Panel key={q.label} style={{ padding: 10, gap: 5 }}>
+                <Tag>{q.label}</Tag>
+                <View style={row}>
+                  <T bold style={grow}>
+                    {q.names}
+                  </T>
+                  <T color={t.gold} bold>
+                    {q.value}
+                  </T>
+                </View>
+              </Panel>
+            ))}
+        </ScrollView>
+        <Panel style={{ ...grow, padding: compact ? 9 : 14 }}>
+          <View style={row}>
+            <View style={grow}>
+              <Tag>Standings</Tag>
+            </View>
+            {!stacked && (
+              <>
+                <T bold size="small" style={numberColumn}>
+                  Wins
+                </T>
+                <T bold size="small" style={numberColumn}>
+                  Stack
+                </T>
+                <T bold size="small" style={numberColumn}>
+                  Net
+                </T>
+              </>
+            )}
           </View>
-        ))}
-      </Panel>
+          <ScrollView contentContainerStyle={{ gap: 14 }}>
+            {order.map((p) => (
+              <View key={p.id} style={{ gap: 7 }}>
+                <View style={row}>
+                  <View
+                    style={{
+                      width: 10,
+                      height: 10,
+                      borderRadius: 6,
+                      backgroundColor: p.color,
+                      borderColor: t.edge,
+                      borderWidth: 1,
+                    }}
+                  />
+                  <T bold style={grow}>
+                    {p.place ? '#' + p.place + '   ' : ''}
+                    {p.name}
+                  </T>
+                  {!stacked && (
+                    <>
+                      <T one size="small" style={numberColumn}>
+                        {p.wins}/{p.played}
+                      </T>
+                      <T one bold style={numberColumn}>
+                        {p.chips}
+                      </T>
+                      <T
+                        one
+                        bold
+                        color={p.net < 0 ? t.danger : p.net > 0 ? t.gold : t.muted}
+                        style={numberColumn}
+                      >
+                        {signed(p.net)}
+                      </T>
+                    </>
+                  )}
+                </View>
+                {stacked && (
+                  <View style={[row, { flexWrap: 'wrap', justifyContent: 'space-between' }]}>
+                    <T size="small">
+                      {p.wins}/{p.played} wins
+                    </T>
+                    <T bold size="small">
+                      {p.chips} chips
+                    </T>
+                    <T
+                      bold
+                      size="small"
+                      color={p.net < 0 ? t.danger : p.net > 0 ? t.gold : t.muted}
+                    >
+                      {signed(p.net)} net
+                    </T>
+                  </View>
+                )}
+                <View style={{ backgroundColor: t.bg, borderRadius: 5, height: 5 }}>
+                  <View
+                    style={{
+                      backgroundColor: p.chips === max ? t.gold : p.color,
+                      borderRadius: 5,
+                      width: `${(100 * p.chips) / max}%`,
+                      height: 5,
+                    }}
+                  />
+                </View>
+              </View>
+            ))}
+            <T color={t.muted} size="small">
+              Wins / hands played. Net excludes rebuys and add-ons. Stacks include bets from an
+              unfinished hand.
+            </T>
+          </ScrollView>
+        </Panel>
+      </View>
     </Page>
   );
 }

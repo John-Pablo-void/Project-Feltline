@@ -1,4 +1,4 @@
-import { Timer, Changes } from './competition';
+import { Timer, Changes, NextDeal, ScheduleDetails } from './competition';
 import { stageName } from '@/engine/schedule';
 import { people, disk } from '@/storage/preferences';
 import { tableReport } from '@/storage/statistics';
@@ -8,7 +8,7 @@ import { Invite } from './invite';
 import { useCallback, useEffect, useState, useRef } from 'react';
 import { View, ScrollView, Pressable, BackHandler } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
-import { Menu, Undo2, Redo2, Check, Layers, Trophy, Coins, ChartColumn } from '@/components/icons';
+import { Menu, Undo2, Redo2, Check, Coins, ChartColumn } from '@/components/icons';
 import { selectionAsync, notificationAsync, NotificationFeedbackType } from 'expo-haptics';
 import { useAudioPlayer } from 'expo-audio';
 import { seatAngle } from '@/components/table-layout';
@@ -54,8 +54,12 @@ export function Session({
   const { t, p, move } = useDesign();
   const s = r.state;
   const [auto, choose] = useState<number>(),
-    [dialog, modal] = useState<'winners' | 'invite' | 'adjust'>();
+    [dialog, modal] = useState<'winners' | 'invite' | 'adjust' | 'schedule'>();
   const guest = !!room && room.me !== room.host;
+  const multiplayer = !!room;
+  useEffect(() => {
+    if (!guest) disk.rememberTable(r.id, multiplayer);
+  }, [guest, r.id, multiplayer]);
   const mine = !room || room.me === s.actor;
   const before = useRef(r);
   const localAction = useRef<Action | undefined>(undefined);
@@ -237,7 +241,7 @@ export function Session({
         {s.show && <Button small label="Winning five" on={() => modal('winners')} />}
         {!guest && history}
       </View>
-      {!!r.clock && <Timer b={r} />}
+      {!!r.clock && <Timer b={r} open={() => modal('schedule')} />}
       {room && cards && !s.result && s.stage === 4 && (room.entry || auto === r.edited) ? (
         <CardTable
           key={r.edited + '-' + room.entry?.generation}
@@ -272,11 +276,11 @@ export function Session({
                 label="Awards"
                 on={() => router.push({ pathname: '/awards', params: { id: r.id } })}
               />
-              <Button
-                primary
-                style={grow}
-                icon={champion ? Trophy : Layers}
-                label={champion ? 'Finish game' : 'Next hand'}
+              <NextDeal
+                b={r}
+                champion={champion}
+                offline={!!missing}
+                adjust={() => modal('adjust')}
                 on={() => (champion ? home() : perform({ type: 'Next' }))}
               />
             </View>
@@ -303,6 +307,7 @@ export function Session({
           )}
         </>
       )}
+      {dialog === 'schedule' && <ScheduleDetails b={r} close={() => modal(undefined)} />}
       {dialog === 'adjust' && s.result && !guest && (
         <Changes
           offer={offer}

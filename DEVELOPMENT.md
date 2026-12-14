@@ -1,5 +1,19 @@
 # Feltline development log
 
+## 1.5.1 · Hand history, table controls and standings
+
+- **Saved games.** A device-local hint remembers the last game opened for play or hosting. It is separate from the record, skipped on guests and checked against the current save before display. The home button issues a new invite when reopening a room. Search accepts common keyboard substitutions for names and variants.
+- **History and standings.** The hand index uses the current undo branch. It snapshots payouts, returns and stacks at settlement and groups actions by street. Shared results and the awards view use the same rankings. Stack comparisons include open wagers, and net chips exclude purchases. Later rebuys remove an exit. For simultaneous eliminations, a larger starting stack ranks higher and equal starting stacks share a place.
+- **Table controls.** The tournament clock opens a schedule. The next deal shows break time or links to seat management when necessary. The keypad adds legal minimum and pot-limit shortcuts. A submitted hand is hidden locally until revealed for up to five seconds. Tap a selected card to replace it. The room protocol, event schema, manual settlement and desktop viewer stay at their 1.5.0 versions.
+
+### Verification on 2026-12-14
+
+- TypeScript, ESLint, 47 Node tests, the Android TCP loopback integration test and all 29 Playwright tests passed. The browser suite includes 28 app flows and a test of 208 synthetic JPEG card corners. Reviewed both 568×320 and 844×390 layouts. The compact light-theme regression checks large text against measured label widths and verifies seven-digit chip balances.
+- Generated timed room saves with the 1.5.0 engine at `87066bc` for all four variants. Imported and compared state at all 50 undo positions, covering automatic payouts, an add-on and a level change. Each replay and statistics report matched the original engine state.
+- Exported web, Android and iOS bundles. Metro still uses file-based resolution for the `@noble/hashes/crypto.js` subpath. Native iOS, Android installation over a populated preview, physical Wi-Fi rooms, haptics and real card scans remain device checks in [ROADMAP.md](ROADMAP.md).
+- Gradle assembled Android version code 7. Compared the final Android source map with the source files, including the compact home screen. Checked v2 and v3 signatures, ZIP integrity, every non-signature entry against Gradle, the changed Hermes bundle and all 30 ARM64 libraries for 16 KiB alignment. The package and preview certificate match 1.5.0. Certificate SHA-256 is `23bb720607542b3e3c8cd0f313c52660fdaae8eec9bc00bd66cc1e025f2b65bf`.
+- `FELTLINE-1.5.1-arm64.apk` is 46,278,338 bytes. SHA-256 is `e4dad12d2c332ba96b603176c86be0f76257413a5f95075892f36ff8455e07be`.
+
 ## 1.5.0 · Offline competition and multiplayer tools
 
 The four groups in [ROADMAP.md](ROADMAP.md) share one Android preview. The event format remains version 1. Optional fields preserve the original Hold’em defaults and legacy ranked awards. Version 1.5 uses a new wire protocol, so every device in a room needs the update.

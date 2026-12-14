@@ -1,8 +1,10 @@
+import { searchKey } from '@/storage/search';
+import { SearchBox } from '@/components/search';
 import { Backup } from '@/screens/backup';
 import { useState, useCallback } from 'react';
 import { View, FlatList } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
-import { Pencil, Trash2, Wifi, Smartphone } from '@/components/icons';
+import { Search, X, Pencil, Trash2, Wifi, Smartphone } from '@/components/icons';
 import { T, Tag, Page, Panel, Input, Button, Overlay } from '@/components/ui';
 import { disk } from '@/storage/preferences';
 import { engine } from '@/engine/game';
@@ -20,11 +22,22 @@ function list() {
         return {
           id,
           name: r.name,
+          search: searchKey(
+            [
+              r.name,
+              s.rules.variant ?? 'Hold’em',
+              s.rules.tournament ? 'tournament' : '',
+              ...s.players.map((p) => p.name),
+            ].join(' '),
+          ),
           retired: r.retired,
           pending: r.transferPending,
           room: r.roomHost !== undefined,
           edited: r.edited,
           info:
+            (s.rules.variant ?? 'Hold’em') +
+            (s.rules.tournament ? ' · Tournament' : '') +
+            ' · ' +
             s.players.length +
             ' players · Hand ' +
             s.hand +
@@ -37,6 +50,7 @@ function list() {
         return {
           id,
           name: id,
+          search: searchKey(id),
           retired: undefined,
           pending: false,
           edited: 0,
@@ -56,6 +70,10 @@ export default function Saved() {
     [recover, restoring] = useState(false),
     [trash, deleting] = useState(false),
     [error, fail] = useState('');
+  const [query, search] = useState(''),
+    [looking, look] = useState(false);
+  const key = searchKey(query);
+  const filtered = games.filter((g) => g.search.includes(key));
   const { t } = useDesign();
   const refresh = useCallback(() => {
     try {
@@ -83,19 +101,40 @@ export default function Saved() {
       scroll={false}
       tools={
         <>
-          <Backup refresh={refresh} />
+          {(games.length > 1 || looking) && (
+            <Button
+              small
+              only
+              icon={looking ? X : Search}
+              label={looking ? 'Close search' : 'Find a game'}
+              on={() => {
+                search('');
+                look(!looking);
+              }}
+            />
+          )}
+          <Backup
+            refresh={() => {
+              search('');
+              refresh();
+            }}
+          />
           <Button label="New Game" primary on={() => router.push('/new')} />
         </>
       }
     >
       {!!error && <T color={t.danger}>{error}</T>}
+      {looking && <SearchBox label="Table, player or variant" value={query} set={search} />}
+      {games.length > 0 && !filtered.length && (
+        <T>No matching tables. Try another player or game.</T>
+      )}
       {!games.length && (
         <Panel>
           <T>No saved tables yet. Start a game to save your first hand here.</T>
         </Panel>
       )}
       <GameList
-        games={games}
+        games={filtered}
         choose={(id, name, del, restore) => {
           restoring(!!restore);
           select(id);
@@ -140,6 +179,7 @@ function GameList({
 }) {
   return (
     <FlatList
+      keyboardShouldPersistTaps="handled"
       data={games}
       renderItem={({ item: v }) => (
         <Panel style={{ marginBottom: 10 }}>

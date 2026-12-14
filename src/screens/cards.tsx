@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { Eye, EyeOff } from '@/components/icons';
 import { Scanner } from './scanner';
-import { Platform, View, Pressable, ScrollView, useWindowDimensions } from 'react-native';
+import { AppState, Platform, View, Pressable, ScrollView, useWindowDimensions } from 'react-native';
 import { Button, Tag, T, Panel, Overlay } from '@/components/ui';
 import { row, grow, useDesign, center } from '@/theme';
 import { deck, suits, holeCount, communityCount, type Show } from '@/engine/cards';
@@ -12,28 +13,39 @@ import type { Snapshot, CardCommand } from '@/room/host';
 export const face = (c: string) => c[0].replace('T', '10') + '♣♦♥♠'[suits.indexOf(c[1])];
 export const nameOf = (c: string) =>
   c[0].replace('T', '10') + ' of ' + ['clubs', 'diamonds', 'hearts', 'spades'][suits.indexOf(c[1])];
-export function Faces({ list, bright = false }: { list: string[]; bright?: boolean }) {
+export function Faces({
+  list,
+  bright = false,
+  remove,
+}: {
+  list: string[];
+  bright?: boolean;
+  remove?: (c: string) => void;
+}) {
   const compact = useWindowDimensions().width < 700;
   return (
     <View style={[row, { gap: compact ? 3 : 4, flexWrap: 'wrap', flexShrink: 1 }]}>
       {list.map((c) => (
-        <View
+        <Pressable
           key={c}
           accessible
-          accessibilityLabel={nameOf(c)}
+          disabled={!remove}
+          accessibilityRole={remove ? 'button' : 'text'}
+          onPress={remove ? () => remove(c) : undefined}
+          accessibilityLabel={(remove ? 'Remove ' : '') + nameOf(c)}
           style={{
             ...center,
             borderRadius: 6,
             minWidth: compact ? 27 : 34,
             paddingHorizontal: compact ? 1 : 3,
-            height: compact ? 34 : 39,
+            height: remove ? 40 : compact ? 34 : 39,
             backgroundColor: bright ? '#ffdc90' : '#fff9e9',
           }}
         >
           <T size={compact ? 14 : 16} color={'hd'.includes(c[1]) ? '#b12335' : '#18232b'} bold>
             {face(c)}
           </T>
-        </View>
+        </Pressable>
       ))}
     </View>
   );
@@ -76,6 +88,22 @@ export function CardTable({
   const [editing, edit] = useState(false),
     [selected, set] = useState<string[]>([]),
     [suit, pick] = useState('s');
+  const [visible, reveal] = useState(false);
+  useEffect(() => {
+    if (!visible) return;
+    const timeout = setTimeout(() => reveal(false), 5000);
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') reveal(false);
+    });
+    return () => {
+      clearTimeout(timeout);
+      sub.remove();
+    };
+  }, [visible]);
+  const remove = (card: string) => {
+    set(selected.filter((c) => c !== card));
+    pick(card[1]);
+  };
   const [confirm, review] = useState<number>();
   const count = e ? holeCount(v) : communityCount(v);
   const input = !e || e.waiting.includes(room.me) || editing;
@@ -87,6 +115,9 @@ export function CardTable({
   };
   const ready = e?.preview;
   const compact = width < 700;
+  const hint = selected.length
+    ? 'Tap a selected card to remove it.'
+    : 'Only the board and winning five are saved.';
   const submit = () => {
     if (!e) send({ kind: 'board', cards: selected });
     else send({ kind: 'hand', cards: selected, generation: e.generation });
@@ -124,18 +155,31 @@ export function CardTable({
               ))}
             </>
           )}
+          {compact && input && (
+            <T size="micro" color={t.muted}>
+              {hint}
+            </T>
+          )}
           {e?.own && !input && (
             <>
-              <Tag>Your cards</Tag>
-              <Faces list={e.own} />
-              <Button
-                small
-                label="Correct cards"
-                on={() => {
-                  set(e.own!);
-                  edit(true);
-                }}
-              />
+              {visible && <Faces list={e.own} />}
+              <View style={[row, { flexWrap: 'wrap', gap: 4 }]}>
+                <Button
+                  small
+                  icon={visible ? EyeOff : Eye}
+                  label={visible ? 'Hide cards' : 'Show my cards'}
+                  on={() => reveal(!visible)}
+                />
+                <Button
+                  small
+                  label="Correct cards"
+                  on={() => {
+                    reveal(false);
+                    set(e.own!);
+                    edit(true);
+                  }}
+                />
+              </View>
             </>
           )}
           {host && e && (
@@ -152,7 +196,7 @@ export function CardTable({
                 {e ? 'Your hand' : 'Board'} · {selected.length}/{count}
               </Tag>
               <View style={grow} />
-              {!!selected.length && <Faces list={selected} />}
+              {!!selected.length && <Faces list={selected} remove={remove} />}
             </View>
             <ScrollView contentContainerStyle={{ gap: 6 }}>
               {!!count && (
@@ -163,6 +207,7 @@ export function CardTable({
                         small
                         style={{ ...grow, paddingHorizontal: 2 }}
                         key={c}
+                        accessibilityLabel={['♣ Clubs', '♦ Diamonds', '♥ Hearts', '♠ Spades'][i]}
                         primary={suit === c}
                         label={
                           compact ? '♣♦♥♠'[i] : ['♣ Clubs', '♦ Diamonds', '♥ Hearts', '♠ Spades'][i]
@@ -208,15 +253,19 @@ export function CardTable({
                   </View>
                 </>
               )}
-              <T size="micro" color={t.muted}>
-                The host evaluates submitted hands. Only winning combinations are shown and saved.
-              </T>
+              {!compact && (
+                <T size="micro" color={t.muted}>
+                  {hint}
+                </T>
+              )}
             </ScrollView>
             <View style={row}>
               {Platform.OS !== 'web' && selected.length < count && (
                 <Button small label="Scan" on={() => camera(true)} />
               )}
-              <Button small label="Clear" on={() => set([])} />
+              {!!count && (
+                <Button small label="Clear" disabled={!selected.length} on={() => set([])} />
+              )}
               <Button
                 small
                 style={grow}

@@ -1,3 +1,4 @@
+import { searchKey } from './search';
 import { stageName } from '../engine/schedule';
 import { ranks, type State, type Action } from '../engine/model';
 import { tableReport, statsText } from './statistics';
@@ -82,6 +83,34 @@ export function describe(s: State, a: Action, next: State) {
       );
   }
 }
+export type HandLog = {
+  hand: number;
+  small: number;
+  big: number;
+  ante: number;
+  stage: string;
+  amount: number;
+  actions: { stage: string; text: string }[];
+  result?: {
+    split: boolean;
+    showdown: boolean;
+    payouts: { name: string; amount: number; rank?: string }[];
+    summary: string;
+    show?: State['show'];
+    names: string[];
+  };
+};
+export type HandFilter = 'All' | 'Showdowns' | 'Splits';
+export function findHands(hands: HandLog[], filter: HandFilter, query: string) {
+  const key = searchKey(query);
+  return hands.filter((h) => {
+    if (filter === 'Showdowns' && !h.result?.showdown) return false;
+    if (filter === 'Splits' && !h.result?.split) return false;
+    if (!key) return true;
+    if (/^#?\d+$/.test(key) && h.hand === Number(key.replace('#', ''))) return true;
+    return !!h.result?.payouts.some((p) => searchKey(p.name).includes(key));
+  });
+}
 export function journal(r: RecordV1) {
   const { rules, players } = r.setup;
   const rows = [
@@ -93,7 +122,50 @@ export function journal(r: RecordV1) {
       result: '',
     },
   ];
+  // The text export stays chronological. Index each hand during the same
+  // replay, capturing the payout before any between-hand purchases or entries.
+  const hands: HandLog[] = [];
+  function entry(s: State) {
+    let h = hands.at(-1);
+    if (!h || s.hand !== h.hand) {
+      h = {
+        hand: s.hand,
+        small: s.small,
+        big: s.big,
+        ante: s.ante ?? 0,
+        stage: stageName(s),
+        actions: [],
+        amount: 0,
+      };
+      hands.push(h);
+    }
+    if (!h.result) {
+      h.stage = stageName(s);
+      h.amount = s.players.reduce((sum, p) => sum + p.total, 0);
+    }
+    return h;
+  }
   const report = tableReport(r, (s, a, next) => {
+    const h = entry(next);
+    const description = describe(s, a, next);
+    const stage = s.result ? 'Between hands' : stageName(s);
+    if (a.type !== 'Next')
+      h.actions.push({
+        stage,
+        text: a.type === 'Resolve' ? 'Winning hands confirmed' : description,
+      });
+    if (next.result && !s.result) {
+      h.result = {
+        split: next.result.pots.some((p) => p.length > 1),
+        showdown: !next.result.uncontested,
+        payouts: next.result.won.flatMap((amount, id) =>
+          amount ? [{ name: next.players[id].name, amount, rank: category(next, id) }] : [],
+        ),
+        summary: summary(next),
+        show: next.show,
+        names: next.players.map((p) => p.name),
+      };
+    }
     rows.push({
       hand: next.hand,
       title:
@@ -101,7 +173,7 @@ export function journal(r: RecordV1) {
         (a.type === 'Next' ? next.hand : s.hand) +
         ' · ' +
         stageName(a.type === 'Next' ? next : s),
-      text: describe(s, a, next),
+      text: description,
       result: next.result && !s.result ? summary(next) : '',
     });
   });
@@ -113,5 +185,6 @@ export function journal(r: RecordV1) {
     'Balances at last save',
     ...report.state.players.map((p) => p.name + ' ' + p.stack),
   ].join('\n\n');
-  return { rows: rows.reverse(), text };
+  entry(report.state);
+  return { rows: rows.reverse(), hands: hands.reverse(), text };
 }

@@ -1,6 +1,6 @@
 # FELTLINE development roadmap
 
-**Current milestone · Android 1.5.0 preview, version code 6.** The four feature groups below ship together so all participants use the same room protocol. The starting point was 1.4.0, version code 5. The next milestone is testing the preview on physical devices. See [DEVELOPMENT.md](DEVELOPMENT.md) for the verification log and [README.md](README.md) for the user guide.
+**Current milestone · Android 1.5.1 preview, version code 7.** This update keeps the 1.5.0 room protocol and version 1 game records. The next milestone is testing the preview on physical devices. See [DEVELOPMENT.md](DEVELOPMENT.md) for the verification log and [README.md](README.md) for the user guide.
 
 ## Architecture and order
 
@@ -33,6 +33,13 @@
 - [x] QR joining and on-device card recognition with explicit correction and confirmation. The scanner is a beta. See the physical device checks below.
 - [x] Reconnection, explicit secure host transfer, and investigation of unexpected host loss. Test interrupted transfer and stale peers. Never replicate private cards.
 
+## Release 1.5.1 · Playing and reviewing a session
+
+- [x] Add a local shortcut for the latest table, searchable saves and a filterable hand browser with replay and pot details.
+- [x] Show tied leaders and share the same standings. Recalculate placements after rebuys and late entries.
+- [x] Make the clock open the schedule. Display the break countdown and link blocked deals to seat management.
+- [x] Add minimum and pot-limit keypad shortcuts, individual card removal, timed private card previews and compact landscape layouts.
+
 ## Verification and release policy
 
 Run focused tests during each slice, then typecheck, lint, engine/storage tests, Android TCP integration and the browser suite. Check narrow landscape, large display, both colour themes, reduced motion and labelled controls. Test old saves and malformed or unauthorized messages. Build signed Android milestones with the original package and signing certificate, increasing version codes. Compare the packaged bundle and signature against Gradle output, publish source and APK on GitHub and verify the fetched checksum. Track physical-device gaps separately from simulated results.
@@ -46,7 +53,7 @@ Run focused tests during each slice, then typecheck, lint, engine/storage tests,
 
 ## Next milestone · physical device validation
 
-- [ ] Install over a populated 1.4 Android preview and verify the actual OS update, offline launch, OS file picker, restore, sharing and large system fonts.
+- [ ] Install over populated 1.4 and 1.5.0 Android previews and verify the actual OS update, offline launch, OS file picker, restore, sharing and large system fonts.
 - [ ] Test two or more Android phones and a spectator over Wi-Fi and a hotspot. Cover device sleep, reconnection, haptics, screen rotation, transfer interruption and host process loss.
 - [ ] Check the camera permission prompt, denial, cancellation and repeated scanning on real phones. Measure incorrect suggestions and rejected scans separately across physical decks, lighting, tilt and glare. Keep explicit human confirmation.
 - [ ] Verify a native iOS build, camera and LAN permissions on Apple hardware. Linux validation covers the iOS JavaScript bundle.
@@ -56,3 +63,4 @@ Run focused tests during each slice, then typecheck, lint, engine/storage tests,
 - 2026-12-13 · Planned the complete dependency order against the 1.4 engine, journal, archive, LAN protocol and UI. Start with release A. Existing local room transport uses encrypted TCP and browser tests use same-origin tabs.
 - 2026-12-13 · Integrated groups A–D. Verified a room created with the 1.4 engine, including a ranked manual award, undo, resume and redo. Built and signed an Android candidate. Fixed interrupted transfer recovery, a short all-in ante refund, Omaha remaining-stack text and compact card spacing.
 - 2026-12-14 · Resumed release checks. Independent JPEG samples exposed a spade/club error. Preserved narrow suit tips, added a regression test for 208 rendered card corners and reran the signing and compatibility checks. Keep the hardware checks above open.
+- 2026-12-14 · Polished table navigation, hand review, tournament controls and card entry for 1.5.1. Compared four 1.5.0 room saves at all 50 undo positions and verified the complete state for each. Physical device checks remain open.

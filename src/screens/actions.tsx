@@ -196,12 +196,28 @@ export function Keypad({
               ? 'Enter amount'
               : q.to < q.min
                 ? 'Below minimum'
-                : 'Above stack'}
+                : q.max < s.players[s.actor].stack + s.players[s.actor].street
+                  ? 'Above pot limit'
+                  : 'Above stack'}
         </T>
         <T size="small">
           Stack {s.players[s.actor].stack} · Left {q.valid ? q.remaining : '—'}
         </T>
         <View style={[row, { flexWrap: 'wrap', gap: 4 }]}>
+          <Button
+            small
+            label="Min"
+            accessibilityLabel="Minimum bet"
+            on={() => set(String(q.lower))}
+          />
+          {!q.all && (
+            <Button
+              small
+              label="Max"
+              accessibilityLabel="Maximum bet"
+              on={() => set(String(q.upper))}
+            />
+          )}
           {prefs.quick.map((x) => {
             const to = x.endsWith('%')
               ? s.highest + Math.round(((committed(s) + q.call) * parseInt(x)) / 100)

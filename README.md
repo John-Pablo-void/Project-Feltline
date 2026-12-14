@@ -1,10 +1,16 @@
 # Project Feltline
 
-**[Download FELTLINE 1.5 for Android (APK, 44 MiB)](https://github.com/John-Pablo-void/Project-Feltline/raw/refs/heads/android-apk/FELTLINE-1.5-arm64.apk)** · [Release notes and checksum](https://github.com/John-Pablo-void/Project-Feltline/releases/tag/v1.5.0-preview)
+**[Download FELTLINE 1.5.1 for Android (APK, 44 MiB)](https://github.com/John-Pablo-void/Project-Feltline/raw/refs/heads/android-apk/FELTLINE-1.5.1-arm64.apk)** · [Release notes and checksum](https://github.com/John-Pablo-void/Project-Feltline/releases/tag/v1.5.1-preview)
 
-This preview requires Android 7.0 or later on a 64-bit ARM phone. If the download does not start, [open the APK file page](https://github.com/John-Pablo-void/Project-Feltline/blob/android-apk/FELTLINE-1.5-arm64.apk) and select **Download raw file**.
+This preview requires Android 7.0 or later on a 64-bit ARM phone. If the download does not start, [open the APK file page](https://github.com/John-Pablo-void/Project-Feltline/blob/android-apk/FELTLINE-1.5.1-arm64.apk) and select **Download raw file**.
 
-FELTLINE is an offline, landscape table manager for physical poker games with fictional chips. Install the update over the previous preview to keep local games. Each device in a room needs version 1.5. See the [roadmap](ROADMAP.md) and [verification log](DEVELOPMENT.md).
+FELTLINE is an offline, landscape table manager for physical poker games with fictional chips. Install the update over the previous preview to keep local games. Use version 1.5.x on each device in a room. See the [roadmap](ROADMAP.md) and [verification log](DEVELOPMENT.md).
+
+## Find a table or hand
+
+- After you play or host a game in 1.5.1, the home screen shows **Continue** or **Reopen last room** with the table name and hand. A reopened room issues a fresh code. A deleted, finished or transferred game has no shortcut.
+- With two or more saves, tap the search icon in **Saved Games** to find a table, player or variant. You can type `holdem` for Hold’em, `five card` for Five-Card Draw or `tournament` for timed games.
+- **History** lists the newest hand first. Search for a hand number such as `#12`, enter a winner’s name or filter for **Showdowns** and **Splits**. Select a hand for the action on each street. **Pot & stack breakdown** shows the payouts, returns and stacks at settlement, before later entries or chip purchases. Recorded winning cards appear here too.
 
 ## Choose a game
 
@@ -34,7 +40,7 @@ If a room is unreachable, allow local network access and check that all phones a
 ### Automatic showdown in rooms
 
 1. At showdown, the host taps **Enter cards**, enters all five community cards, then **Confirm board**. Draw uses **Request hands** instead.
-2. Each remaining player, including the host if still in the hand, enters their own cards and taps **Confirm my cards**. Tap a selected card again to remove it. Duplicate cards are rejected. **Correct cards** allows another submission before settlement.
+2. Each remaining player, including the host if still in the hand, enters their own cards and taps **Confirm my cards**. Tap any card in the selected row to remove it and reopen its suit. Duplicate cards are rejected. Submitted cards are hidden on your phone. Tap **Show my cards** for a five-second look or **Hide cards** to end it early. **Correct cards** allows another submission before settlement.
 3. The host reviews the best five and the allocation for every pot. Kickers decide close hands. Only exact ties split, with odd chips awarded clockwise after the dealer. Confirm **Review awards → Distribute**. **Winning five** opens the exposed combinations.
 4. To clear entries, use **Reset board and hands**. For a disconnected player or a disputed hand, select **Manual showdown**. One-phone play always uses manual showdown.
 
@@ -56,10 +62,10 @@ If a transfer was interrupted, first check Saved Games on the recipient. Use **R
 
 ## Tournaments, timers and seats
 
-- Open **Tournament → Enable timed levels**. Set up to 24 levels, each with blinds, minutes, an optional ante and an optional break before the next level. The clock previews the next blinds. Finish a hand at its original stakes. A scheduled break blocks a new deal until its countdown ends. Final blinds stay in effect. Use **Pause & save** to stop the host clock between sessions.
-- Set rebuy chips for eliminated players, a one-time add-on amount per live seat and the last level for late entry. Zero disables each option. Between hands the host uses **Seats** to buy chips, register someone, sit players out or bring them back. A new room player joins by the registered name. Sitting out skips dealing and forced posts. Two active stacks are required to deal.
+- Open **Tournament → Enable timed levels**. Set up to 24 levels, each with blinds, minutes, an optional ante and an optional break before the next level. Tap the clock to see the full schedule, upcoming blinds, antes and registration cutoff. Finish a hand at its original stakes. During a scheduled break, the deal button shows the remaining time and becomes available when the break ends. Final blinds stay in effect. Use **Pause & save** to stop the host clock between sessions.
+- Set rebuy chips for eliminated players, a one-time add-on amount per live seat and the last level for late entry. Zero disables each option. Between hands the host uses **Seats** to buy chips, register someone, sit players out or bring them back. A new room player joins by the registered name. Sitting out skips dealing and forced posts. Two active stacks are required to deal. **Return players** or **Check offline seats** opens the seat list when the next hand is blocked.
 - **Turn timer** sets a per-turn countdown and a bank in seconds for each player. Extra elapsed time consumes the bank. Time expiry is advisory so the app never folds a physical hand on its own. Undoing a bet does not rewind the clock.
-- **Settings → Gameplay → Quick bets** selects up to four shortcuts. A percentage uses the pot after calling. A BB shortcut sets the total wager. The keypad enforces minimums, stack and pot limits.
+- **Settings → Gameplay → Quick bets** selects up to four shortcuts. A percentage uses the pot after calling. A BB shortcut sets the total wager. Use **Min** to fill the minimum legal bet or raise. When the pot limit prevents an all-in, use **Max** to fill the largest legal raise. Check the total, then tap **Confirm**.
 
 ## Table display
 
@@ -81,7 +87,7 @@ Open **Table menu → Statistics** to see players in order of net chips. Tap a n
 ## Profiles, awards, replay and backups
 
 - Create a **Profile** from the home screen and choose it when taking a seat. The local ID links the avatar, name and preferred colour to a personal record. **Profiles** shows lifetime results, game-by-game performance, tournament placements and achievements. Rejoining a table updates that result. A guest needs to connect to receive new results. Deleting a table leaves personal results intact.
-- Tap **Awards** on the results table or in History to review standings and **Share results** as text. **Settings → Players → Achievements and awards** controls optional honours.
+- Tap **Awards** on the results table or in History to review standings and **Share results** as text. Tied leaders share the top spot. Live wagers count toward stacks until the hand ends. Net chips exclude rebuys and add-ons. A rebuy removes the previous elimination, and late entrants count toward final placings. **Settings → Players → Achievements and awards** controls optional honours.
 - In **History**, choose **Replay hand**. Play, pause, tap the timeline, step through individual actions or change speed from 0.5× to 4×. Recorded board cards appear as streets advance. **Cards** at settlement opens the recorded winning hands. Manual hands use the available action history.
 - **History → Backup** exports an unencrypted game JSON file, including the undo history. Keep it private. **Saved Games → Import game** checks the record and creates an independent copy. Use trusted files up to 8 MB. Personal profiles, presets and settings are local to the device. Text summaries cannot restore a game.
 
@@ -151,7 +157,7 @@ Run init once to link the project. The preview profile explicitly requests an in
 
 ### Install on your phone
 
-The supplied **FELTLINE-1.5-arm64.apk** is a locally built release preview for 64-bit ARM phones with Android 7.0 (API 24) or later. It uses the same package and preview signing certificate as previews 1.0–1.4, with Android version code 6. Install over your previous preview to keep local games. See DEVELOPMENT.md for the exact file and certificate digests. The signing key is separate from the source archive. A later EAS release with a different signature will require removing this preview first, which can erase game data. For long-running tables, use a build signed with a key that you control and can reuse.
+The supplied **FELTLINE-1.5.1-arm64.apk** is a locally built release preview for 64-bit ARM phones with Android 7.0 (API 24) or later. It uses the same package and preview signing certificate as previews 1.0–1.5.0, with Android version code 7. Install over your previous preview to keep local games. See DEVELOPMENT.md for the exact file and certificate digests. The signing key is separate from the source archive. A later EAS release with a different signature will require removing this preview first, which can erase game data. For long-running tables, use a build signed with a key that you control and can reuse.
 
 1. Use the download link above on your phone, or copy the APK to Downloads. Verify that you trust its source and signature.
 2. Open it from Files. If Android asks, grant that particular app permission to install unknown apps. Tap **Install**, then revoke the temporary permission.

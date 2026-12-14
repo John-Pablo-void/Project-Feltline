@@ -116,18 +116,48 @@ export function honors(report: Report) {
     });
   return items;
 }
+// Compare balances between hands. During a live hand a blind or an unmatched
+// wager must not affect the standings shown in history.
+export function standings(r: Report) {
+  const order = r.players
+    .map((p) => {
+      const seat = r.state.players[p.id];
+      return { ...p, chips: seat.stack + (r.state.result ? 0 : seat.total) };
+    })
+    .sort((a, b) => b.chips - a.chips || a.place - b.place || a.id - b.id);
+  const leaders = order.filter((p) => p.chips === order[0].chips);
+  const heading =
+    leaders[0].place === 1
+      ? 'Champion'
+      : leaders.length === order.length
+        ? 'Even stacks'
+        : leaders.length > 1
+          ? 'Joint chip leaders'
+          : 'Chip leader';
+  const title =
+    leaders.length === order.length ? 'All players tied' : leaders.map((p) => p.name).join(' & ');
+  return { order, leaders, heading, title };
+}
 export function scorecard(r: Report, awards: boolean) {
-  const order = [...r.players].sort((a, b) => b.net - a.net);
+  const { order, heading, title } = standings(r);
   return [
     '♠ FELTLINE   ·   ' + r.name,
-    r.hands + (r.hands === 1 ? ' hand' : ' hands') + '   ·   fictional chips',
+    (r.state.rules.variant ?? 'Hold’em') +
+      '   ·   ' +
+      r.hands +
+      (r.hands === 1 ? ' hand' : ' hands') +
+      '   ·   fictional chips',
+    heading + '   ·   ' + title + '   ·   ' + order[0].chips + ' chips',
     '',
     ...order.map(
       (p) =>
+        (p.place ? '#' + p.place + '   ' : '') +
         p.name +
-        '   ' +
-        signed(p.net) +
         '   ·   ' +
+        p.chips +
+        ' chips   ·   ' +
+        signed(p.net) +
+        ' net   ·   ' +
         p.wins +
         (p.wins === 1 ? ' win   ' : ' wins   ') +
         percent(p.wins, p.played),

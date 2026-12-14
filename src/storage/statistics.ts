@@ -49,6 +49,7 @@ export function tableReport(r: RecordV1, visit?: (s: State, a: Action, next: Sta
     stacks: [r.setup.rules.stack],
   });
   const players = r.setup.players.map(init);
+  const exits = new Map<number, { hand: number; starting: number }>();
   let hands = 0;
   let actions = players.map(activity);
 
@@ -58,7 +59,7 @@ export function tableReport(r: RecordV1, visit?: (s: State, a: Action, next: Sta
       players.push(init(action.player, players.length));
       actions.push(activity());
     }
-    if (action.type === 'Buy' && action.kind === 'rebuy') players[action.id].place = 0;
+    if (action.type === 'Buy' && action.kind === 'rebuy') exits.delete(action.id);
     if (state.actor >= 0 && ['Call', 'Raise', 'Bet', 'All-in'].includes(action.type)) {
       const i = state.actor,
         seat = state.players[i],
@@ -119,12 +120,7 @@ export function tableReport(r: RecordV1, visit?: (s: State, a: Action, next: Sta
         info.hands++;
         info.net += delta;
         info.wins += won;
-        player.place = seat.stack
-          ? 0
-          : 1 +
-            next.players.filter(
-              (q, j) => q.stack || (!q.out && q.stack - result.delta[j] > starting),
-            ).length;
+        if (!seat.stack) exits.set(id, { hand: next.hand, starting });
 
         if (seat.fold) player.folds++;
         if (result.won[id] > 0) player.wins++;
@@ -140,6 +136,16 @@ export function tableReport(r: RecordV1, visit?: (s: State, a: Action, next: Sta
       actions = players.map(activity);
     }
   });
+  // Calculate places after late entries and rebuys. Same hand and starting
+  // stack is a genuine tie. Committed chips still belong to a live seat.
+  const remaining = players.length - exits.size;
+  for (const [id, exit] of exits)
+    players[id].place =
+      remaining +
+      1 +
+      [...exits.values()].filter(
+        (q) => q.hand > exit.hand || (q.hand === exit.hand && q.starting > exit.starting),
+      ).length;
   return {
     state,
     hands,

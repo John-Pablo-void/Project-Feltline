@@ -820,7 +820,22 @@ test('private card submission, central display, payout, manual fallback and hist
   );
   await g.setViewportSize({ width: 568, height: 320 });
   await expect(g.getByText('2♣', { exact: true }).first()).toBeInViewport({ ratio: 1 });
-  await click(g, '♦', '7 of diamonds', '♥', 'Q of hearts', 'Confirm my cards');
+  await click(
+    g,
+    '♦ Diamonds',
+    '7 of diamonds',
+    '♥ Hearts',
+    'Remove 7 of diamonds',
+    '7 of diamonds',
+    '♥ Hearts',
+    'Q of hearts',
+    'Confirm my cards',
+  );
+  await expect(g.getByText('7♦', { exact: true })).toHaveCount(0);
+  await click(g, 'Show my cards');
+  await expect(g.getByText('7♦', { exact: true })).toBeVisible();
+  await click(g, 'Hide cards');
+  await expect(g.getByText('7♦', { exact: true })).toHaveCount(0);
   await click(h, 'Q of spades', '10 of spades', 'Confirm my cards');
   await expect(h.getByText('Main · Rose · Royal Flush', { exact: true })).toBeVisible();
   await click(h, 'Review awards', 'Distribute');
@@ -934,6 +949,12 @@ test('five card draw and Omaha have variant-specific actions on compact tables',
   ])
     await press(name);
   await expect(page.getByText('Min 20 · Max 30')).toBeVisible();
+  await press('Maximum bet');
+  await expect(page.getByText('Legal · total 30')).toBeVisible();
+  await press('Minimum bet');
+  await expect(page.getByText('Legal · total 20')).toBeVisible();
+  for (const key of ['Clear', '3', '1']) await press(key);
+  await expect(page.getByText('Above pot limit')).toBeVisible();
 });
 test('host handoff asks for matching short codes and reopens from the recipient', async ({
   page: h,
@@ -961,4 +982,108 @@ test('host handoff asks for matching short codes and reopens from the recipient'
   await click(g, 'Saved Games', 'Reopen room');
   await expect(g.getByRole('button', { name: 'Resume table' })).toBeDisabled();
   await expect(g.getByTestId('room-code')).not.toHaveText(code);
+});
+
+test('compact hand browser, tied standings, last table shortcut and saved game search', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 568, height: 320 });
+  const press = tap(page);
+  await roster(page, 2);
+  await startTable(page);
+  for (const name of ['Fold', 'Next hand', 'Fold', 'Awards']) await press(name);
+  await expect(page.getByText('All players tied')).toBeVisible();
+  await expect(page.getByText('1000 chips each')).toBeVisible();
+  for (const name of ['Back', 'Next hand', 'Menu', 'History']) await press(name);
+  await page.getByLabel('Hand # or winner').fill('#1');
+  await expect(page.getByRole('button', { name: 'Replay hand 1' })).toBeVisible();
+  await press('Pot & stack breakdown');
+  await expect(page.getByText(/Returned 5 to Player 2/)).toBeVisible();
+  await press('Showdowns');
+  await expect(page.getByText('No matching hands')).toBeVisible();
+  await press('Show all hands');
+  await press('Hand 2');
+  await expect(page.getByRole('button', { name: 'Replay hand 2' })).toBeVisible();
+  for (const name of ['Back', 'Menu', 'Save and exit']) await press(name);
+  await expect(page).toHaveURL(/\/$/);
+  await page.reload();
+  await press('Continue');
+  await expect(page.getByRole('button', { name: 'Table menu' })).toContainText('#3 · Pre-flop');
+  for (const name of [
+    'Menu',
+    'Save and exit',
+    'New Game',
+    'Next · Seats',
+    'Next · Blinds',
+    'Omaha',
+    'Start game',
+    'Menu',
+    'Save and exit',
+    'Saved Games',
+    'Find a game',
+  ])
+    await press(name);
+  const resumes = page.getByRole('button', { name: 'Resume', exact: true });
+  await expect(resumes).toHaveCount(2);
+  const search = page.getByLabel('Table, player or variant');
+  await search.fill('holdem');
+  await expect(resumes).toHaveCount(1);
+  await search.fill('omaha');
+  await expect(resumes).toHaveCount(1);
+  await press('Clear search');
+  await expect(resumes).toHaveCount(2);
+});
+test('blind schedule waits out a break and offers to return missing seats', async ({ page }) => {
+  const press = tap(page);
+  await page.clock.setFixedTime(new Date('2026-12-01T10:00:00Z'));
+  await roster(page, 2);
+  for (const name of ['Next · Seats', 'Next · Blinds', 'Tournament', 'Enable timed levels'])
+    await press(name);
+  await page.getByLabel('Minutes', { exact: true }).first().fill('1');
+  await page.getByLabel('Break min').fill('1');
+  await press('Start game');
+  await press('Blind schedule');
+  await expect(page.getByText('Break · 1 min')).toBeVisible();
+  await press('Done');
+  await press('Fold');
+  await page.clock.setFixedTime(new Date('2026-12-01T10:01:01Z'));
+  await expect(page.getByRole('button', { name: /Break ·/ })).toBeDisabled();
+  await page.clock.setFixedTime(new Date('2026-12-01T10:02:01Z'));
+  await expect(page.getByRole('button', { name: 'Next hand' })).toBeEnabled();
+  for (const name of [
+    'Seats',
+    'Sit out',
+    'Return players',
+    'Return',
+    'Next hand',
+    'Blind schedule',
+  ])
+    await press(name);
+  await expect(page.getByText(/This hand · 10 \/ 20/)).toBeVisible();
+});
+test('large text fits compact home and seven-digit standings', async ({ page }) => {
+  await page.setViewportSize({ width: 568, height: 320 });
+  const press = tap(page);
+  for (const name of ['Settings', 'Appearance', 'Light', 'Back', 'Accessibility'])
+    await press(name);
+  for (const label of ['Larger text', 'Reduced motion'])
+    await page.getByTestId(label).locator('..').click();
+  await page.goto('/');
+  await roster(page, 2);
+  await press('Next · Seats');
+  await press('Next · Blinds');
+  await page.getByLabel('Starting chips', { exact: true }).fill('1000000');
+  for (const name of ['Start game', 'Fold', 'Awards']) await press(name);
+  const stacks = page.getByText('1005000 chips', { exact: true });
+  await expect(stacks).toHaveCount(2);
+  await expect(page.getByText('+5000 net', { exact: true })).toBeVisible();
+  for (const name of ['Back', 'Menu', 'Save and exit']) await press(name);
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole('button', { name: 'Continue' })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready.then(() => true));
+  for (const text of ['FELTLINE', 'Home game', 'Hand 1 · Hand complete']) {
+    const label = page.getByText(text, { exact: true });
+    await expect(label).toBeVisible();
+    expect(await label.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), text).toBe(true);
+  }
 });

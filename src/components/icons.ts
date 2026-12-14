@@ -1,4 +1,9 @@
 // Import individual modules so native Metro builds do not ship the entire catalogue.
+export { default as Search } from 'lucide-react-native/icons/search';
+export { default as Eye } from 'lucide-react-native/icons/eye';
+export { default as EyeOff } from 'lucide-react-native/icons/eye-off';
+export { default as Clock } from 'lucide-react-native/icons/clock';
+export { default as X } from 'lucide-react-native/icons/x';
 export type { LucideIcon } from 'lucide-react-native';
 export { default as Accessibility } from 'lucide-react-native/icons/accessibility';
 export { default as ArrowDown } from 'lucide-react-native/icons/arrow-down';

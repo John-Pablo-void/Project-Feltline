@@ -69,6 +69,7 @@ export function Tag({ children }: { children: ReactNode }) {
 }
 export function Button({
   label,
+  accessibilityLabel,
   icon: Icon,
   on,
   primary = false,
@@ -83,6 +84,7 @@ export function Button({
   only = false,
 }: {
   label: string;
+  accessibilityLabel?: string;
   icon?: LucideIcon;
   on: () => void;
   primary?: boolean;
@@ -109,7 +111,7 @@ export function Button({
       {Icon && (
         <Icon
           color={accent}
-          size={(big ? 24 : compact || tilted ? 16 : 19) * p.scale}
+          size={(big ? (compact ? 19 : 24) : compact || tilted ? 16 : 19) * p.scale}
           strokeWidth={2}
         />
       )}
@@ -117,20 +119,20 @@ export function Button({
         <T
           one
           bold
-          size={big ? 'lead' : small || compact || tilted ? 'small' : 'body'}
+          size={big ? (compact ? 'body' : 'lead') : small || compact || tilted ? 'small' : 'body'}
           color={ink}
           style={big ? grow : { flexShrink: 1 }}
         >
           {label}
         </T>
       )}
-      {big && <ChevronRight size={19} color={accent} />}
+      {big && !compact && <ChevronRight size={19} color={accent} />}
     </>
   );
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={on}
@@ -166,13 +168,23 @@ export function Button({
             center,
             {
               flex: 1,
-              paddingHorizontal: big ? 18 : only ? 0 : compact ? 4 : small ? 7 : 12,
+              paddingHorizontal: big
+                ? compact
+                  ? 10
+                  : 18
+                : only
+                  ? 0
+                  : compact
+                    ? 4
+                    : small
+                      ? 7
+                      : 12,
               borderWidth: plain || primary ? 0 : 1,
               backgroundColor: solid ? fill : undefined,
               overflow: 'hidden',
               borderColor: danger ? t.danger : t.edge,
               borderRadius: r,
-              gap: big ? 15 : compact ? 4 : 6,
+              gap: big ? (compact ? 8 : 15) : compact ? 4 : 6,
             },
           ]}
         >

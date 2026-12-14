@@ -185,3 +185,38 @@ test('advanced stats and profile snapshots use completed active branch only, inc
     readRecord(JSON.stringify({ ...r, cursor: 1, events: [...r.events, { type: 'Check' }] })),
   );
 });
+
+test('standings count unsettled bets, shared leads and purchases separately from net', async () => {
+  const { standings, scorecard } = await import('../src/storage/profiles');
+  const live = tableReport(log([{ type: 'Raise', to: 30 }], rules));
+  a.equal(standings(live).title, 'All players tied');
+  a.deepEqual(
+    standings(live).order.map((p) => p.chips),
+    [1000, 1000],
+  );
+  const withChips = tableReport(
+    log([{ type: 'Fold' }, { type: 'Buy', id: 0, kind: 'addon' }], rules),
+  );
+  a.equal(standings(withChips).title, 'Rose');
+  a.equal(standings(withChips).order[0].net, -7);
+  const text = scorecard(withChips, false);
+  a.match(text, /Chip leader.*Rose.*1193 chips/);
+  a.ok(text.indexOf('Rose') < text.indexOf('Fred'));
+  a.doesNotMatch(text, /Biggest Pot/);
+});
+
+test('registration after a bust moves the exit down and a rebuy cancels that exit', () => {
+  const events: Action[] = [
+    { type: 'All-in' },
+    { type: 'Call' },
+    ...Array(4).fill({ type: 'Reveal' }),
+    { type: 'Pick', id: 1, pot: 0 },
+    { type: 'Award' },
+  ];
+  const places = () => tableReport(log(events, rules)).players.map((p) => p.place);
+  a.deepEqual(places(), [2, 1]);
+  events.push({ type: 'Register', player: members[2], elapsed: 1000 });
+  a.deepEqual(places(), [3, 0, 0]);
+  events.push({ type: 'Buy', id: 0, kind: 'rebuy' });
+  a.deepEqual(places(), [0, 0, 0]);
+});

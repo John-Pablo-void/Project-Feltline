@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { standard, type Action } from '../src/engine/model';
 import { engine } from '../src/engine/game';
 import { advance, replay, type RecordV1 } from '../src/storage/history';
+import { searchKey } from '../src/storage/search';
 import { archive } from '../src/storage/archive';
 import { tableReport } from '../src/storage/statistics';
 
@@ -262,4 +263,64 @@ test('chart keeps 20 recent hands while statistics keep all hands, even after se
     a.equal(p.stacks.at(-1), 1000);
   }
   a.equal(players[0].stacks[1], 995);
+});
+
+test('hand summaries follow the cursor and filter by exact number, winning player or split', async () => {
+  const { journal, findHands } = await import('../src/storage/journal');
+  const events: Action[] = [
+    { type: 'Call' },
+    ...Array(7).fill({ type: 'Check' }),
+    { type: 'Pick', pot: 0, id: 0 },
+    { type: 'Pick', pot: 0, id: 1 },
+    { type: 'Award' },
+    { type: 'Next' },
+    { type: 'Fold' },
+    { type: 'Next' },
+  ];
+  const game = { ...record, events, cursor: events.length };
+  const { hands } = journal(game);
+  a.deepEqual(
+    hands.map((h) => h.hand),
+    [3, 2, 1],
+  );
+  a.deepEqual(
+    findHands(hands, 'All', ' a ').map((h) => h.hand),
+    [2, 1],
+  );
+  a.deepEqual(
+    findHands(hands, 'All', '#2').map((h) => h.hand),
+    [2],
+  );
+  a.equal(findHands(hands, 'Splits', '')[0].amount, 20);
+  a.equal(findHands(hands, 'Showdowns', '').length, 1);
+  a.equal(hands[1].amount, 20);
+  a.equal(hands[0].result, undefined);
+  const prev = journal({ ...game, cursor: events.length - 2 }).hands;
+  a.equal(prev[0].hand, 2);
+  a.equal(prev[0].result, undefined);
+  a.equal(prev[0].actions.length, 0);
+});
+
+test('last table hint survives renaming and cannot resume a missing or transferred save', () => {
+  const db = open(':memory:');
+  try {
+    db.save(record);
+    db.rememberTable(record.id, false);
+    a.equal(db.recent()?.record.name, 'One');
+    db.save({ ...record, name: 'Friday' });
+    a.equal(db.recent()?.record.name, 'Friday');
+    db.save({ ...record, retired: 'B' });
+    a.equal(db.recent(), undefined);
+    db.remove(record.id);
+    a.equal(db.recent(), undefined);
+  } finally {
+    db.close();
+  }
+});
+
+test('table and winner searches accept common spellings without accents and punctuation', () => {
+  a.equal(searchKey(' Hold’em '), searchKey("Hold'em"));
+  a.equal(searchKey(' Hold’em '), searchKey('holdem'));
+  a.equal(searchKey('Łukasz   René'), searchKey('lukasz rene'));
+  a.equal(searchKey('Five-Card Draw'), searchKey('five card draw'));
 });
