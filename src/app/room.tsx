@@ -14,17 +14,30 @@ import { Button, Input, Overlay, Page, T, Panel, Tag } from '@/components/ui';
 import { Users, Wifi, LogIn, Palette } from '@/components/icons';
 import { Colour, RulesForm, ruleError } from '@/components/forms';
 import { Visual, accessible, useDesign, row, grow, center } from '@/theme';
+import { ProfilePicker } from '@/screens/profile-picker';
 import { disk, useSettings } from '@/storage/preferences';
 import { Room, message, type Options } from '@/room/room';
 import { network } from '@/room/network';
 import { displayCode, parseCode } from '@/room/protocol';
+import { Scanner } from '@/screens/scanner';
+import { Central } from '@/screens/central';
 import { Session } from '@/screens/session';
 import { Lobby } from '@/screens/lobby';
 
 function leave() {
   router.dismissTo('/');
 }
-function Live({ room, back, retry }: { room: Room; back: () => void; retry: () => void }) {
+function Live({
+  room,
+  back,
+  retry,
+  profile,
+}: {
+  profile?: string;
+  room: Room;
+  back: () => void;
+  retry: () => void;
+}) {
   const { p, t } = useDesign();
   const {
     snapshot: s,
@@ -35,6 +48,8 @@ function Live({ room, back, retry }: { room: Room; back: () => void; retry: () =
     canRetry,
     error,
     sending,
+    transfer,
+    migrated,
   } = useSyncExternalStore(room.subscribe, room.view);
   const [switching, confirm] = useState(false);
   const request = requests[0];
@@ -50,6 +65,10 @@ function Live({ room, back, retry }: { room: Room; back: () => void; retry: () =
   useKeepAwake('feltline-room', { suppressDeactivateWarnings: true });
   useFocusEffect(
     useCallback(() => {
+      if (transfer) {
+        const sub = BackHandler.addEventListener('hardwareBackPress', () => true);
+        return () => sub.remove();
+      }
       if (!switching && !request && s?.board && !closed) return;
       const sub = BackHandler.addEventListener('hardwareBackPress', () => {
         if (switching) confirm(false);
@@ -58,7 +77,7 @@ function Live({ room, back, retry }: { room: Room; back: () => void; retry: () =
         return true;
       });
       return () => sub.remove();
-    }, [room, request, switching, s?.board, closed, back]),
+    }, [room, transfer, request, switching, s?.board, closed, back]),
   );
   if (!s || closed)
     return (
@@ -67,6 +86,7 @@ function Live({ room, back, retry }: { room: Room; back: () => void; retry: () =
           <Tag>{closed ? 'Connection ended' : 'Local Wi-Fi'}</Tag>
           <T>{status}</T>
           <View style={row}>
+            {migrated && <Button label="Saved Games" primary on={() => router.replace('/saved')} />}
             <Button style={grow} label={closed ? 'Go back' : 'Cancel'} on={back} />
             {canRetry && s && s.me !== s.host && (
               <Button style={grow} primary label="Try same code" on={retry} />
@@ -78,18 +98,52 @@ function Live({ room, back, retry }: { room: Room; back: () => void; retry: () =
   return (
     <Visual.Provider value={{ ...p, facePlayer: false }}>
       <View style={grow}>
-        {s.board ? (
+        {s.spectator ? (
+          <Central room={s} leave={stop} />
+        ) : s.board ? (
           <Session
+            profile={profile}
             board={s.board}
             room={s}
             code={displayCode(code)}
+            offer={s.me === s.host ? room.offer : undefined}
             submit={room.act}
+            cards={room.cards}
+            display={room.view().display}
             sending={sending}
             home={stop}
             solo={s.me === s.host ? () => confirm(true) : undefined}
           />
         ) : (
           <Lobby info={s} room={room} code={displayCode(code)} leave={back} />
+        )}
+        {transfer && (
+          <Overlay>
+            <Tag>Transfer table · {transfer.name}</Tag>
+            <T bold size="title">
+              {transfer.check}
+            </T>
+            <T size="small">
+              {transfer.step === 'verify'
+                ? 'Compare this number with the host. Accept only if both screens match. Your phone will receive this game’s saved history and become the new host.'
+                : transfer.step === 'offered'
+                  ? 'Compare the codes on both phones. Wait for the recipient to accept.'
+                  : transfer.step === 'confirm'
+                    ? 'Send the saved game only if both codes match. This copy will become read-only.'
+                    : 'Transferring the save. Keep both phones open.'}
+            </T>
+            <View style={row}>
+              {['verify', 'offered', 'copying', 'confirm'].includes(transfer.step) && (
+                <Button label="Cancel transfer" on={() => room.transfer.cancel()} />
+              )}
+              {transfer.step === 'confirm' && (
+                <Button label="Codes match · Send" primary on={room.confirmTransfer} />
+              )}
+              {transfer.step === 'verify' && (
+                <Button label="Codes match · Accept" primary on={() => room.transfer.accept()} />
+              )}
+            </View>
+          </Overlay>
         )}
         {request && (
           <Overlay>
@@ -151,18 +205,21 @@ export default function Rooms() {
   const { prefs } = useSettings();
   const { t } = useDesign();
   const { width } = useWindowDimensions();
-  const [mode, choose] = useState<'host' | 'join'>();
+  const [mode, choose] = useState<'host' | 'join' | 'watch'>();
   const [connection, show] = useState(() => reopen(id));
   const room = typeof connection === 'object' ? connection.room : undefined;
+  const [profile, link] = useState<string>();
   const [name, rename] = useState('');
   const [table, label] = useState('Home game');
   const [code, enter] = useState('');
   const palette = prefs.accessible ? accessible : prefs.colors;
   const [color, tint] = useState(palette[0]);
+  const [scan, scanning] = useState(false);
   const [picker, pick] = useState(false);
   const [rules, setRules] = useState(prefs.ruleset);
   const [error, fail] = useState(typeof connection === 'string' ? connection : '');
-  const host = mode === 'host';
+  const host = mode === 'host',
+    watch = mode === 'watch';
   const compact = width < 700;
   const connect = useCallback((options: Options) => {
     Keyboard.dismiss();
@@ -209,7 +266,20 @@ export default function Rooms() {
     }, [back, room]),
   );
   if (typeof connection === 'object')
-    return <Live room={connection.room} back={back} retry={() => connect(connection.options)} />;
+    return (
+      <Live
+        profile={profile}
+        room={connection.room}
+        back={back}
+        retry={() =>
+          connect(
+            'join' in connection.options
+              ? { ...connection.options, token: connection.room.recovery }
+              : connection.options,
+          )
+        }
+      />
+    );
   if (!mode)
     return (
       <Page title="Multi-phone" back={back}>
@@ -247,6 +317,7 @@ export default function Rooms() {
                 choose('join');
               }}
             />
+            <Button style={grow} label="Watch" on={() => choose('watch')} />
           </View>
           <T size="small" color={t.muted}>
             The host plays too and keeps the save. Reopen a room or switch to one phone in Saved
@@ -257,25 +328,27 @@ export default function Rooms() {
       </Page>
     );
   const start = () => {
-    const player = { name: name.trim(), color };
+    const player = { name: watch ? 'Display' : name.trim(), color };
     if (host) connect({ name: table, rules, player });
     else
       try {
         parseCode(code);
-        connect({ join: code, player });
+        connect({ join: code, player, watch });
       } catch (e) {
         fail(message(e));
       }
   };
   return (
     <Page
-      title={host ? 'Host room' : 'Join room'}
+      title={host ? 'Host room' : watch ? 'Watch table' : 'Join room'}
       scroll={false}
       back={back}
       tools={
         <Button
           label={host ? 'Open room' : 'Connect'}
-          disabled={!name.trim() || (host ? !!ruleError(rules) || !table.trim() : !code.trim())}
+          disabled={
+            (!watch && !name.trim()) || (host ? !!ruleError(rules) || !table.trim() : !code.trim())
+          }
           icon={host ? Wifi : LogIn}
           primary
           on={start}
@@ -289,35 +362,61 @@ export default function Rooms() {
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ gap: 10 }}
         >
-          <Panel style={{ padding: compact ? 9 : 14 }}>
-            <Tag>{host ? 'Host · your seat' : 'Your seat'}</Tag>
-            <Input label="Your name" value={name} set={rename} placeholder="Player name" />
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Your colour"
-              style={[row, { backgroundColor: t.bg, padding: 8, borderRadius: t.radius }]}
-              onPress={() => {
-                Keyboard.dismiss();
-                pick(true);
-              }}
-            >
-              <View
-                style={{
-                  width: 30,
-                  height: 30,
-                  borderRadius: 15,
-                  backgroundColor: color,
-                  ...center,
+          {watch ? (
+            <Panel>
+              <Tag>Central display</Tag>
+              <T>
+                Enter the display code from the host’s Invite screen. You’ll see the table without
+                taking a seat.
+              </T>
+            </Panel>
+          ) : (
+            <Panel style={{ padding: compact ? 9 : 14 }}>
+              <Tag>{host ? 'Host · your seat' : 'Your seat'}</Tag>
+              <Input
+                label="Your name"
+                value={name}
+                set={(v) => {
+                  link(undefined);
+                  rename(v);
+                }}
+                placeholder="Player name"
+              />
+              <ProfilePicker
+                current={profile}
+                pick={(p) => {
+                  rename(p.name);
+                  tint(p.color);
+                  link(p.id);
+                }}
+              />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Your colour"
+                style={[row, { backgroundColor: t.bg, padding: 8, borderRadius: t.radius }]}
+                onPress={() => {
+                  Keyboard.dismiss();
+                  pick(true);
                 }}
               >
-                <Palette color="#141822" size={18} />
-              </View>
-              <T size="small" bold>
-                Choose colour
-              </T>
-            </Pressable>
-            {host && <Input label="Table name" max={32} value={table} set={label} />}
-          </Panel>
+                <View
+                  style={{
+                    width: 30,
+                    height: 30,
+                    borderRadius: 15,
+                    backgroundColor: color,
+                    ...center,
+                  }}
+                >
+                  <Palette color="#141822" size={18} />
+                </View>
+                <T size="small" bold>
+                  Choose colour
+                </T>
+              </Pressable>
+              {host && <Input label="Table name" max={32} value={table} set={label} />}
+            </Panel>
+          )}
         </ScrollView>
         <ScrollView
           style={grow}
@@ -329,8 +428,9 @@ export default function Rooms() {
           ) : (
             <Panel>
               <Tag>Local room</Tag>
+              <Button small label="Scan QR code" on={() => scanning(true)} />
               <Input
-                label="Room code"
+                label={watch ? 'Display code' : 'Room code'}
                 placeholder="XXXX XXXX XXXX"
                 value={code}
                 set={(v) => {
@@ -339,13 +439,25 @@ export default function Rooms() {
                 }}
               />
               <T size="small" color={t.muted}>
-                Use the code on the host’s screen. To return to a game, use your original name. Your
-                colour and stack are restored.
+                {watch
+                  ? 'Only the display code works here.'
+                  : 'Use the code on the host’s screen. To return to a game, use your original name. Your colour and stack are restored.'}
               </T>
             </Panel>
           )}
         </ScrollView>
       </View>
+      {scan && (
+        <Scanner
+          qr={watch ? 'W' : 'P'}
+          close={() => scanning(false)}
+          select={(v) => {
+            scanning(false);
+            enter(v);
+            fail('');
+          }}
+        />
+      )}
       {picker && <Colour current={color} set={tint} close={() => pick(false)} />}
     </Page>
   );

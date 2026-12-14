@@ -1,3 +1,4 @@
+import { Backup } from '@/screens/backup';
 import { useMemo, useState } from 'react';
 import { Share, FlatList, Platform } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -43,6 +44,12 @@ export default function History() {
       scroll={false}
       tools={
         <>
+          <Backup id={id} />
+          <Button
+            small
+            label="Awards"
+            on={() => router.push({ pathname: '/awards', params: { id } })}
+          />
           <Button
             small
             icon={ChartColumn}
@@ -61,7 +68,17 @@ export default function History() {
           <Panel style={{ marginBottom: 8 }}>
             <Tag>{item.title}</Tag>
             <T bold>{item.text}</T>
-            {!!item.result && <T color={t.muted}>{item.result}</T>}
+            {!!item.result && (
+              <>
+                <T color={t.muted}>{item.result}</T>
+                <Button
+                  label={'Replay hand ' + item.hand}
+                  on={() =>
+                    router.push({ pathname: '/replay', params: { id, hand: String(item.hand) } })
+                  }
+                />
+              </>
+            )}
           </Panel>
         )}
       />

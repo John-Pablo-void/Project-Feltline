@@ -16,7 +16,8 @@ import { Seating } from '@/components/seating';
 import { row, grow, wrap, accessible, useDesign, center } from '@/theme';
 import { swap, first, validate } from '@/engine/model';
 import { start } from '@/engine/game';
-import { disk, useSettings } from '@/storage/preferences';
+import { ProfilePicker } from '@/screens/profile-picker';
+import { people, disk, useSettings } from '@/storage/preferences';
 
 const steps = ['Players', 'Seats', 'Blinds'];
 export default function NewGame() {
@@ -24,7 +25,10 @@ export default function NewGame() {
   const { prefs: p } = useSettings();
   const { width } = useWindowDimensions();
   const colors = p.accessible ? accessible : p.colors;
-  const make = (i: number) => ({ name: 'Player ' + (i + 1), color: colors[i] });
+  const make = (i: number): { name: string; color: string; profile?: string } => ({
+    name: 'Player ' + (i + 1),
+    color: colors[i],
+  });
   const [players, list] = useState(() => [0, 1].map(make));
   const [dealer, button] = useState(0),
     [rules, setRules] = useState(p.ruleset);
@@ -78,7 +82,18 @@ export default function NewGame() {
       start(setup);
       const edited = Date.now(),
         id = edited.toString(36);
-      disk.save({ id, name: name.trim(), version: 1, edited, setup, events: [], cursor: 0 });
+      players.forEach((q, i) => {
+        if (q.profile) people.bind(id, i, q.profile);
+      });
+      disk.save({
+        id,
+        name: name.trim(),
+        version: 1,
+        edited,
+        setup: { ...setup, players: players.map(({ name, color }) => ({ name, color })) },
+        events: [],
+        cursor: 0,
+      });
       router.replace({ pathname: '/table', params: { id } });
     } catch (e) {
       fail(String(e));
@@ -186,11 +201,25 @@ export default function NewGame() {
                         {i + 1}
                       </T>
                     </Pressable>
+                    <ProfilePicker
+                      current={q.profile}
+                      pick={(p) =>
+                        list(
+                          players.map((v, k) =>
+                            k === i ? { name: p.name, color: p.color, profile: p.id } : v,
+                          ),
+                        )
+                      }
+                    />
                     <Input
                       style={grow}
                       label={'Name ' + (i + 1)}
                       value={q.name}
-                      set={(name) => list(players.map((v, k) => (i === k ? { ...v, name } : v)))}
+                      set={(name) =>
+                        list(
+                          players.map((v, k) => (i === k ? { ...v, name, profile: undefined } : v)),
+                        )
+                      }
                     />
                     <Button
                       label={'Up ' + (i + 1)}

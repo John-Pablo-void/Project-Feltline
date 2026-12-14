@@ -13,6 +13,8 @@ import {
   Coins,
   Zap,
 } from '@/components/icons';
+import { drawing } from '@/engine/schedule';
+import { useSettings } from '@/storage/preferences';
 import { Facing } from '@/components/facing';
 import { legal, quote } from '@/engine/betting';
 import { board, streets, type State, type Move, type Action } from '@/engine/model';
@@ -27,6 +29,23 @@ export function Bar({ s, act, keypad, angle }: { keypad: () => void } & Ops) {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const compact = width - insets.left - insets.right < 710 * p.font * (p.large ? 1.18 : 1);
+  if (drawing(s))
+    return (
+      <View style={[row, { gap: 4 }]}>
+        <T one bold style={grow}>
+          {s.players[s.actor].name} · Draw
+        </T>
+        {[0, 1, 2, 3, 4, 5].map((count) => (
+          <Button
+            small
+            key={count}
+            label={count ? String(count) : 'Stand pat'}
+            angle={angle}
+            on={() => act({ type: 'Draw', count })}
+          />
+        ))}
+      </View>
+    );
   if (s.actor < 0)
     return (
       <Button
@@ -125,6 +144,7 @@ export function Keypad({
   const { p, t } = useDesign(),
     [value, set] = useState(''),
     [by, mode] = useState(p.by && !!s.highest);
+  const { prefs } = useSettings();
   const q = quote(s, Number(value), by);
   const send = () => act({ type: q.kind, to: q.to });
   const across = Math.abs(dialogEdge(angle)) === 90;
@@ -181,7 +201,26 @@ export function Keypad({
         <T size="small">
           Stack {s.players[s.actor].stack} · Left {q.valid ? q.remaining : '—'}
         </T>
-        <Button icon={Zap} label="All-in" on={() => act({ type: 'All-in' })} />
+        <View style={[row, { flexWrap: 'wrap', gap: 4 }]}>
+          {prefs.quick.map((x) => {
+            const to = x.endsWith('%')
+              ? s.highest + Math.round(((committed(s) + q.call) * parseInt(x)) / 100)
+              : s.big * parseInt(x);
+            return (
+              <Button
+                small
+                key={x}
+                label={x}
+                disabled={to < q.min || to > q.max}
+                on={() => {
+                  mode(false);
+                  set(String(to));
+                }}
+              />
+            );
+          })}
+        </View>
+        {q.all && <Button icon={Zap} label="All-in" on={() => act({ type: 'All-in' })} />}
       </ScrollView>
       <View style={{ flex: across ? undefined : 1.45, gap: 5, justifyContent: 'center' }}>
         {[

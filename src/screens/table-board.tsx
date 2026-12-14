@@ -6,6 +6,8 @@ import { type geometry, labelWidth, type Size } from '@/components/table-layout'
 import { Facing } from '@/components/facing';
 import { PotChips } from './pot-chips';
 import { T } from '@/components/ui';
+import { holeCount, suits } from '@/engine/cards';
+import { isDraw, stageName } from '@/engine/schedule';
 import { type State, board } from '@/engine/model';
 import { signed } from '@/storage/statistics';
 import { status } from '@/engine/game';
@@ -84,23 +86,27 @@ function Badge({ s, id, size, angle }: { s: State; id: number; size: TableSize; 
   const preflop = !!blind && s.stage === 0;
   const dealer = id === s.dealer && !s.result;
   const tag =
-    settled && !won
-      ? out
-        ? 'OUT'
-        : ''
-      : won
-        ? '+' + won + ' WON'
-        : out
-          ? 'OUT'
-          : fold
-            ? 'FOLD'
-            : !q.stack
-              ? 'ALL-IN'
-              : active
-                ? 'TURN'
-                : !s.result && q.street
-                  ? 'In ' + q.street
-                  : '';
+    q.away && q.stack
+      ? 'AWAY'
+      : q.out && q.stack
+        ? 'NEXT'
+        : settled && !won
+          ? out
+            ? 'OUT'
+            : ''
+          : won
+            ? '+' + won + ' WON'
+            : out
+              ? 'OUT'
+              : fold
+                ? 'FOLD'
+                : !q.stack
+                  ? 'ALL-IN'
+                  : active
+                    ? 'TURN'
+                    : !s.result && q.street
+                      ? 'In ' + q.street
+                      : '';
   const height = size.seatHeight;
   const tilted = angle % 180 !== 0;
   const label = labelWidth(angle, height - 5, 41 * p.font * (p.large ? 1.18 : 1), 88);
@@ -242,7 +248,7 @@ function Badge({ s, id, size, angle }: { s: State; id: number; size: TableSize; 
           ))}
         </View>
       )}
-      {!settled && p.hands && !out && (!fold || p.folded) && (
+      {!settled && p.hands && !out && !q.out && !q.away && (!fold || p.folded) && (
         <Animated.View
           key={s.hand}
           entering={move ? FadeInDown.delay(id * 32).duration(260) : undefined}
@@ -252,6 +258,11 @@ function Badge({ s, id, size, angle }: { s: State; id: number; size: TableSize; 
           <View style={{ marginLeft: -8, transform: [{ rotate: '15deg' }] }}>
             <Card small muted={fold} />
           </View>
+          {holeCount(s.rules.variant) > 2 && (
+            <T bold size="micro">
+              ×{holeCount(s.rules.variant)}
+            </T>
+          )}
         </Animated.View>
       )}
     </View>
@@ -310,6 +321,7 @@ function Transfer({
 }
 export function TableBoard({
   s,
+  known,
   angle,
   drop,
   open,
@@ -319,6 +331,7 @@ export function TableBoard({
   momentKey,
 }: {
   s: State;
+  known?: string[];
   angle: number;
   drop?: (id: number, to: number) => void;
   open: (id: number) => void;
@@ -343,6 +356,7 @@ export function TableBoard({
     >
       {(size) => (
         <TableCenter
+          known={known}
           s={s}
           angle={angle}
           size={size}
@@ -357,6 +371,7 @@ export function TableBoard({
 
 function TableCenter({
   s,
+  known,
   angle,
   size,
   moment,
@@ -364,6 +379,7 @@ function TableCenter({
   inspect,
 }: {
   s: State;
+  known?: string[];
   angle: number;
   size: TableSize;
   moment?: Moment;
@@ -379,7 +395,11 @@ function TableCenter({
   const narrow = p.facePlayer && compact;
   const cardHeight = narrow ? 20 : 30;
   const cardWidth = narrow ? 14 : 21;
-  const cards = (
+  const cards = isDraw(s) ? (
+    <T one bold size="small">
+      {stageName(s)}
+    </T>
+  ) : (
     <View style={[row, { gap: p.facePlayer ? 3 : 5 }]}>
       {Array.from({ length: 5 }, (_, i) =>
         i < board[s.stage] ? (
@@ -387,7 +407,27 @@ function TableCenter({
             key={'revealed' + i}
             entering={move ? FadeInDown.duration(230).delay(i < 3 ? i * 80 : 0) : undefined}
           >
-            <Card small={narrow} />
+            {known?.[i] ? (
+              <View
+                style={{
+                  ...center,
+                  width: cardWidth,
+                  height: cardHeight,
+                  borderRadius: 4,
+                  backgroundColor: '#fff9e9',
+                }}
+              >
+                <T
+                  bold
+                  size={narrow ? 9 : 13}
+                  color={'hd'.includes(known[i][1]) ? '#b12335' : '#18232b'}
+                >
+                  {known[i][0] + '♣♦♥♠'[suits.indexOf(known[i][1])]}
+                </T>
+              </View>
+            ) : (
+              <Card small={narrow} />
+            )}
           </Animated.View>
         ) : (
           <View
@@ -457,7 +497,7 @@ function TableCenter({
                     {excess.amount} open
                   </T>
                 )}
-                {p.facePlayer && (
+                {p.facePlayer && !isDraw(s) && (
                   <T one size={turned && list.length > 1 ? 10 : 11} bold>
                     {turned && list.length > 1 ? list.length - 1 + ' side · ' : ''}
                     {board[s.stage]} / 5

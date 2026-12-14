@@ -12,10 +12,41 @@ const topics = [
   ['betting', 'Betting', Coins],
   ['pots', 'Pots & ties', Spade],
   ['hands', 'Hand rankings', Crown],
+  ['variants', 'Poker variants', Spade],
   ['terms', 'Glossary', BookOpen],
 ] as const;
 type Topic = (typeof topics)[number][0];
 const rules: [Topic, string, string, string][] = [
+  [
+    'variants',
+    'Pot-limit Omaha',
+    'Deal four private cards. Combine exactly two with exactly three community cards. A pot-sized raise calls first and then raises by the resulting pot. All-in wagers are subject to this limit.',
+    'PLO limits',
+  ],
+  [
+    'variants',
+    'Short Deck Hold’em',
+    'Remove ranks 2 through 5. This table uses the standard small and big blinds, with optional tournament antes. A flush beats a full house and a straight beats three of a kind. A, 6, 7, 8, 9 is the low straight.',
+    'six plus',
+  ],
+  [
+    'variants',
+    'Five-Card Draw',
+    'Use 2–5 players and blinds. Deal five private cards. After the first betting round each live player exchanges zero to five cards clockwise from the left of the button. Stand pat to keep all five. Bet once more, then compare the final five. No community cards.',
+    'discard exchange',
+  ],
+  [
+    'basics',
+    'Automatic showdown',
+    'In a room, the host taps Enter cards and confirms the board. Each live seat submits its own cards. Verify the winning five before distributing. Switching to manual clears drafts. One phone uses manual showdown.',
+    'multiplayer',
+  ],
+  [
+    'basics',
+    'Tournament and clocks',
+    'Antes post before blinds. Changes to blinds and breaks apply between hands. Sit out, register or buy chips using Seats after a hand. A time bank counts down after turn time expires. The host resolves timeouts. Pause and save to suspend the clock.',
+    'rebuy add-on',
+  ],
   [
     'basics',
     'Texas Hold’em basics',

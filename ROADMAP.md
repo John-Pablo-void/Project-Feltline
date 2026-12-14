@@ -1,0 +1,58 @@
+# FELTLINE development roadmap
+
+**Current milestone · Android 1.5.0 preview, version code 6.** The four feature groups below ship together so all participants use the same room protocol. The starting point was 1.4.0, version code 5. The next milestone is testing the preview on physical devices. See [DEVELOPMENT.md](DEVELOPMENT.md) for the verification log and [README.md](README.md) for the user guide.
+
+## Architecture and order
+
+1. **Cards and information boundaries.** Keep the engine deterministic. Represent physical cards once, enumerate legal five-card subsets per variant and compare lexicographic tiebreak vectors. Award each existing eligibility layer using the same odd-chip policy as manual settlement. Collect private entries only on the host in volatile memory. Send each player only their own submission and public board. Save a compact settlement with the exposed winning combinations for replay. Clear drafts on undo, pause, fallback and settlement. Guests never select a seat ID for an action.
+2. **History as a shared data source.** Keep version 1 saves and respect the active undo cursor and legacy awards. Use the same replay visitor for reports, awards, replay frames, profiles and backup validation. Derive contributions from actions and stack deltas, excluding forced posts from voluntary decisions. Keep profile IDs, preferences and local guest results separate from the shared game. Link a seat to a profile only when the player chooses it.
+3. **Timed competition and variants.** Put optional settings on rules, with classic defaults for old saves. Snapshot clock decisions in actions so reload and replay never consult wall time. Apply blind changes, entries and chip purchases at hand boundaries. Account for all issued chips. Keep position and eligibility in the engine. Configure the evaluator, betting limits, streets and rulebook from variant rules.
+4. **Device features.** Isolate native camera, scanning, sharing and room transport from the engine. Treat scans as untrusted drafts. Keep spectators on a public projection with independent access and no mutation path. A host transfer must target a consenting connected player, validate the entire save, acknowledge durability and retire the old writer. Never silently elect competing hosts after a partition.
+
+## Release A · Cards and viewing
+
+- [x] Multiplayer-only automatic showdown. Host board, own-card entry, correction, duplicate prevention, exact ties, kickers, side pots, winning five, host confirmation and manual fallback. One phone stays manual.
+- [x] Read-only spectators and large central display. Investigate browser clients on a LAN, including transport isolation, authentication and private-data exposure.
+- [x] Animated history replay with recorded cards, wagers, folds, payouts, pause, speeds, seeking and step controls.
+
+## Release B · Personal history
+
+- [x] Advanced metrics, normalized BB results, position, streaks, all-ins, biggest results and charts. Verify against undo and old records.
+- [x] Reusable local profiles, IDs, avatar and colour, personal records, lifetime charts and tournament history. Retain guest results on their own phone without a host save.
+- [x] Optional achievements, table awards and shareable end-of-game report.
+- [x] Portable, validated game backups and reusable presets. Avoid destructive imports.
+
+## Release C · Table rules
+
+- [x] Timed levels, editable schedules, breaks, countdown and upcoming blinds. Antes, rebuys, add-ons, late registration, placements and progress.
+- [x] Optional turn clocks, time banks, pot and BB shortcuts, sit out and return.
+- [x] Omaha, Short Deck and Five-Card Draw. Cover deck limits, forced bets, legal raises, draw flow, evaluation, rules and fallback.
+
+## Release D · Connections and camera
+
+- [x] QR joining and on-device card recognition with explicit correction and confirmation. The scanner is a beta. See the physical device checks below.
+- [x] Reconnection, explicit secure host transfer, and investigation of unexpected host loss. Test interrupted transfer and stale peers. Never replicate private cards.
+
+## Verification and release policy
+
+Run focused tests during each slice, then typecheck, lint, engine/storage tests, Android TCP integration and the browser suite. Check narrow landscape, large display, both colour themes, reduced motion and labelled controls. Test old saves and malformed or unauthorized messages. Build signed Android milestones with the original package and signing certificate, increasing version codes. Compare the packaged bundle and signature against Gradle output, publish source and APK on GitHub and verify the fetched checksum. Track physical-device gaps separately from simulated results.
+
+## Decisions for 1.5
+
+- The host keeps the authoritative event log. An evaluated award records the board and each winning five. Losing cards and temporary scans stay out of saves, transfers, personal reports and backups. Only rooms offer automatic entry.
+- Player and display invites have separate keys. A computer uses a small Node.js helper because standard browsers cannot connect directly to the existing encrypted TCP listener. The helper serves a temporary page on loopback. A tablet can use Watch directly.
+- A planned handoff requires both people to compare codes and confirm between hands. The recipient validates and stages the history. The original host disables writes before the recipient activates the save. An interrupted handoff can be recovered explicitly after checking the receiving device. Normal host loss uses that phone’s autosave or an existing backup. Automatic election would risk two incompatible histories after a network partition.
+- Stakes update at the next deal. Turn clocks are advisory. Draw uses a single exchange with up to five seats. Short Deck uses regular blinds, an A–6–7–8–9 low straight and flushes above full houses. Omaha uses pot-limit betting.
+
+## Next milestone · physical device validation
+
+- [ ] Install over a populated 1.4 Android preview and verify the actual OS update, offline launch, OS file picker, restore, sharing and large system fonts.
+- [ ] Test two or more Android phones and a spectator over Wi-Fi and a hotspot. Cover device sleep, reconnection, haptics, screen rotation, transfer interruption and host process loss.
+- [ ] Check the camera permission prompt, denial, cancellation and repeated scanning on real phones. Measure incorrect suggestions and rejected scans separately across physical decks, lighting, tilt and glare. Keep explicit human confirmation.
+- [ ] Verify a native iOS build, camera and LAN permissions on Apple hardware. Linux validation covers the iOS JavaScript bundle.
+
+## Session log
+
+- 2026-12-13 · Planned the complete dependency order against the 1.4 engine, journal, archive, LAN protocol and UI. Start with release A. Existing local room transport uses encrypted TCP and browser tests use same-origin tabs.
+- 2026-12-13 · Integrated groups A–D. Verified a room created with the 1.4 engine, including a ranked manual award, undo, resume and redo. Built and signed an Android candidate. Fixed interrupted transfer recovery, a short all-in ante refund, Omaha remaining-stack text and compact card spacing.
+- 2026-12-14 · Resumed release checks. Independent JPEG samples exposed a spade/club error. Preserved narrow suit tips, added a regression test for 208 rendered card corners and reran the signing and compatibility checks. Keep the hardware checks above open.

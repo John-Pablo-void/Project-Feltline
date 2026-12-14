@@ -9,6 +9,9 @@ export interface StoragePort {
 const prefix = 'feltline.game.';
 export function archive(db: StoragePort) {
   return {
+    exists: (id: string) => db.get(prefix + id) !== null,
+    stage: (key: string, r: RecordV1) => db.set('feltline.staged.' + key, JSON.stringify(r)),
+    discard: (key: string) => db.remove('feltline.staged.' + key),
     list: () =>
       db
         .keys()
@@ -29,6 +32,16 @@ export function archive(db: StoragePort) {
       db.set(prefix + r.id, JSON.stringify(r));
     },
     remove: (id: string) => db.remove(prefix + id),
+    recover(id: string) {
+      const r = this.load(id);
+      assert(r.retired && r.transferPending, 'Only an interrupted transfer can be recovered.');
+      this.save({
+        ...r,
+        retired: undefined,
+        transferPending: undefined,
+        edited: Math.max(Date.now(), r.edited + 1),
+      });
+    },
     settings<T extends object>(defaults: T): T {
       const json = db.get('feltline.settings');
       if (!json) return defaults;

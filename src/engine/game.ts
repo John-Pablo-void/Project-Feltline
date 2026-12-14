@@ -10,6 +10,8 @@ import {
   levelAt,
 } from './model';
 import { alive, canAct, pots, allocation, conserve } from './pots';
+import { drawing, isDraw, schedule } from './schedule';
+import { checkShow } from './cards';
 import { bet, commit } from './betting';
 
 function next(s: State, after: number, match: (p: Player) => boolean) {
@@ -20,18 +22,47 @@ function next(s: State, after: number, match: (p: Player) => boolean) {
   }
   return -1;
 }
-function deal(s: State) {
-  const live = s.players.filter((p) => p.stack > 0).length;
-  assert(live >= 2, 'The table has a champion.');
-  for (const p of s.players)
-    Object.assign(p, { out: !p.stack, street: 0, total: 0, fold: false, actedAt: null });
+function deal(s: State, elapsed = 0) {
+  const live = s.players.filter((p) => p.stack > 0 && !p.away).length;
+  assert(
+    live >= 2,
+    s.players.filter((p) => p.stack).length >= 2
+      ? 'Return at least two players in Seats.'
+      : 'The table has a champion.',
+  );
+  for (const p of s.players) {
+    delete p.draw;
+    Object.assign(p, {
+      out: !p.stack || !!p.away,
+      street: 0,
+      total: 0,
+      fold: false,
+      actedAt: null,
+    });
+  }
   if (s.hand > 0) {
     // When moving into heads-up, avoid giving the surviving BB two big blinds.
     if (s.rules.rotate && live === 2) s.dealer = next(s, next(s, s.bb, alive), alive);
     else if (s.rules.rotate || s.players[s.dealer].out) s.dealer = next(s, s.dealer, alive);
   }
   s.hand++;
-  Object.assign(s, levelAt(s.rules, s.players.length, s.hand));
+  if (s.rules.tournament) {
+    assert(Number.isSafeInteger(elapsed) && elapsed >= 0, 'Invalid tournament clock.');
+    const l = schedule(s.rules.tournament.levels, elapsed);
+    assert(!l.break, 'Scheduled break. Resume after the countdown.');
+    Object.assign(s, {
+      small: l.current.small,
+      big: l.current.big,
+      level: l.level,
+      ante: l.current.ante,
+    });
+    for (const p of s.players)
+      if (!p.out && s.ante) {
+        const chips = Math.min(p.stack, s.ante);
+        p.stack -= chips;
+        p.total = chips;
+      }
+  } else Object.assign(s, levelAt(s.rules, s.players.length, s.hand));
   s.sb = live === 2 ? s.dealer : next(s, s.dealer, alive);
   s.bb = next(s, s.sb, alive);
   for (const [id, amount] of [
@@ -43,6 +74,7 @@ function deal(s: State) {
   s.increment = s.big;
   s.highest = s.big;
   s.result = null;
+  delete s.show;
   s.refund = null;
   s.categories = {};
   s.picks = [];
@@ -55,7 +87,8 @@ export function start(c: Setup): State {
     seats: [...c.seats],
     dealer: c.dealer,
     players: c.players.map((p) => ({
-      ...p,
+      name: p.name,
+      color: p.color,
       stack: c.rules.stack,
       street: 0,
       total: 0,
@@ -109,7 +142,8 @@ function advance(s: State, after: number) {
   if (excess) {
     const p = s.players[excess.id];
     p.total -= excess.amount;
-    p.street -= excess.amount;
+    // The unmatched part may include the ante if every other stack is very short.
+    p.street = Math.max(0, p.street - excess.amount);
     p.stack += excess.amount;
     s.refund = excess;
     s.highest = Math.max(...s.players.map((q) => q.street));
@@ -118,17 +152,22 @@ function advance(s: State, after: number) {
     const winner = s.players.indexOf(live[0]);
     s.picks = pots(s).list.map(() => [winner]);
     award(s, true);
-  } else if (actors.length >= 2) reveal(s);
+  } else if (actors.length >= 2 || isDraw(s)) reveal(s);
   // With no further betting, Reveal advances the physical board one street at a time.
 }
 function reveal(s: State) {
-  s.stage++;
+  s.stage = isDraw(s) && s.stage === 2 ? 4 : s.stage + 1;
   s.highest = 0;
   s.increment = Math.max(s.rules.open, s.big);
   for (const p of s.players) {
     p.street = 0;
     p.actedAt = null;
   }
+  if (drawing(s)) {
+    s.actor = next(s, s.dealer, alive);
+    return;
+  }
+  if (isDraw(s) && s.stage === 2 && s.players.filter(canAct).length < 2) s.stage = 4;
   if (s.stage === 4) {
     s.picks = pots(s).list.map((p) => (p.eligible.length === 1 ? [p.eligible[0]] : []));
   } else if (s.players.filter(canAct).length >= 2) s.actor = next(s, s.dealer, canAct);
@@ -143,10 +182,64 @@ export function apply(old: State, a: Action): State {
   if (a.type === 'Seat') s.seats = swap(s.seats, a.id, a.slot);
   else if (a.type === 'Next') {
     assert(s.result, 'Complete the current hand first.');
-    deal(s);
+    deal(s, a.elapsed);
+  } else if (a.type === 'Break' || a.type === 'Buy' || a.type === 'Register') {
+    assert(s.result, 'Manage seats between hands.');
+    const t = s.rules.tournament;
+    if (a.type === 'Register') {
+      assert(
+        t &&
+          Number.isSafeInteger(a.elapsed) &&
+          a.elapsed >= 0 &&
+          schedule(t.levels, a.elapsed).level <= t.late,
+        'Registration is closed.',
+      );
+      const id = s.players.length;
+      s.players.push({
+        name: a.player.name.trim(),
+        color: a.player.color,
+        stack: s.rules.stack,
+        street: 0,
+        total: 0,
+        out: true,
+        fold: false,
+        actedAt: null,
+      });
+      s.seats = [...s.seats, id];
+      validate(s);
+      s.result = { ...s.result, won: [...s.result.won, 0], delta: [...s.result.delta, 0] };
+    } else {
+      const p = s.players[a.id];
+      assert(p && Number.isInteger(a.id), 'Invalid seat.');
+      if (a.type === 'Break') {
+        assert(p.stack > 0 && typeof a.away === 'boolean', 'Choose a live stack.');
+        p.away = a.away;
+      } else {
+        assert(
+          t &&
+            ((a.kind === 'rebuy' && p.stack === 0) ||
+              (a.kind === 'addon' && p.stack > 0 && !p.addon)) &&
+            t[a.kind] > 0,
+          'Purchase unavailable.',
+        );
+        if (a.kind === 'addon') p.addon = true;
+        s.extra = (s.extra ?? 0) + t[a.kind];
+        p.stack += t[a.kind];
+      }
+    }
   } else {
     assert(!s.result, 'Hand already awarded.');
     switch (a.type) {
+      case 'Draw': {
+        assert(
+          drawing(s) && s.actor >= 0 && Number.isInteger(a.count) && a.count >= 0 && a.count <= 5,
+          'Exchange zero to five cards.',
+        );
+        s.players[s.actor].draw = a.count;
+        s.actor = next(s, s.actor, (p) => alive(p) && p.draw === undefined);
+        if (s.actor < 0) reveal(s);
+        break;
+      }
       case 'Reveal':
         assert(s.actor === -1 && s.stage < 4, 'Finish betting first.');
         reveal(s);
@@ -169,6 +262,13 @@ export function apply(old: State, a: Action): State {
         if (a.rank < 0) delete s.categories[a.id];
         else s.categories[a.id] = a.rank;
         break;
+      case 'Resolve':
+        s.picks = checkShow(s, a.show);
+        s.show = a.show;
+        s.categories = {};
+        award(s);
+        for (const h of a.show.winners.flat()) s.categories[h.id] = h.rank;
+        break;
       case 'Award':
         assert(s.stage === 4, 'Showdown required.');
         award(s);
@@ -182,6 +282,8 @@ export function apply(old: State, a: Action): State {
 }
 export function status(s: State, i: number) {
   const p = s.players[i];
+  if (p.away && p.stack) return 'Sitting out';
+  if (p.out && p.stack) return 'Joining';
   return p.out || (s.result && !p.stack)
     ? 'Out'
     : p.fold

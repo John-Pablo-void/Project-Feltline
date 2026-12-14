@@ -1,10 +1,13 @@
 import { assert, type State, type Move, type Player } from './model';
-import { canAct } from './pots';
+import { drawing } from './schedule';
+import { canAct, committed } from './pots';
 export function legal(s: State) {
   const p = s.players[s.actor];
-  assert(p && canAct(p) && s.stage < 4 && !s.result, 'Betting is closed.');
-  const max = p.stack + p.street;
+  assert(p && canAct(p) && s.stage < 4 && !s.result && !drawing(s), 'Betting is closed.');
+  const chips = p.stack + p.street;
   const call = Math.min(p.stack, s.highest - p.street);
+  const max =
+    s.rules.variant === 'Omaha' ? Math.min(chips, s.highest + committed(s) + call) : chips;
   const min = s.highest + s.increment;
   const reopened = p.actedAt === null || s.highest - p.actedAt >= s.increment;
   const raise = reopened && s.players.some((q, i) => i !== s.actor && canAct(q)) && max > s.highest;
@@ -14,7 +17,7 @@ export function legal(s: State) {
     max,
     reopened,
     raise: raise && max >= min,
-    all: raise || max <= s.highest,
+    all: chips <= max && (raise || chips <= s.highest),
     kind: s.highest ? ('Raise' as const) : ('Bet' as const),
   };
 }
@@ -27,7 +30,7 @@ export function quote(s: State, value: number, by: boolean) {
     ...l,
     to,
     add: to - p.street,
-    remaining: l.max - to,
+    remaining: p.street + p.stack - to,
     valid,
     lower: by ? s.increment : l.min,
     upper: by ? l.max - s.highest : l.max,

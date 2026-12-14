@@ -4,7 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { engine } from '../src/engine/game';
 import { standard } from '../src/engine/model';
 import { RoomHost } from '../src/room/host';
-import { channel, challenge, createCode, displayCode, parseCode } from '../src/room/protocol';
+import { hello, createCode, displayCode, parseCode } from '../src/room/protocol';
 import { replay, type RecordV1 } from '../src/storage/history';
 import { commit } from '../src/storage/play';
 
@@ -43,15 +43,18 @@ test('codes address private networks only and reject incorrect or replayed frame
   a.throws(() => parseCode('ZZZZ ZZZZ ZZZZ'));
   a.throws(() => parseCode('short'));
   const code = createCode('192.168.42.1', randomBytes(24)),
-    hello = challenge(randomBytes(24));
-  const send = channel(code, hello, true),
-    recv = channel(code, hello, false);
+    h = hello(randomBytes(24)),
+    g = hello(randomBytes(24));
+  const send = h.connect(g.publicKey, code, true),
+    recv = g.connect(h.publicKey, code, false);
   const frame = send.seal({ name: 'Zoë' });
   a.deepEqual(recv.read(frame), { name: 'Zoë' });
   a.throws(() => recv.read(frame));
-  a.throws(() => channel(code, hello, true).read(frame));
-  a.throws(() => channel(code, challenge(randomBytes(24)), false).read(frame));
-  a.throws(() => channel(code, hello, false).read((frame[0] === '0' ? '1' : '0') + frame.slice(1)));
+  a.throws(() => h.connect(g.publicKey, code, true).read(frame));
+  a.throws(() => hello(randomBytes(24)).connect(h.publicKey, code, false).read(frame));
+  a.throws(() =>
+    g.connect(h.publicKey, code, false).read((frame[0] === '0' ? '1' : '0') + frame.slice(1)),
+  );
 });
 test('lobby validates roles, membership, seat order and a ten-phone limit', () => {
   const { h, store, board } = fixture();

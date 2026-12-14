@@ -1,24 +1,65 @@
 # Project Feltline
 
-**[Download FELTLINE 1.4 for Android (APK, 37 MiB)](https://github.com/John-Pablo-void/Project-Feltline/raw/refs/heads/android-apk/FELTLINE-1.4-arm64.apk)** · [Release notes and checksum](https://github.com/John-Pablo-void/Project-Feltline/releases/tag/v1.4.0-preview)
+**[Download FELTLINE 1.5 for Android (APK, 44 MiB)](https://github.com/John-Pablo-void/Project-Feltline/raw/refs/heads/android-apk/FELTLINE-1.5-arm64.apk)** · [Release notes and checksum](https://github.com/John-Pablo-void/Project-Feltline/releases/tag/v1.5.0-preview)
 
-Sign in to GitHub with access to this private repository. This preview requires Android 7.0 or later on a 64-bit ARM phone. If the download does not start, [open the APK file page](https://github.com/John-Pablo-void/Project-Feltline/blob/android-apk/FELTLINE-1.4-arm64.apk) and select **Download raw file**.
+This preview requires Android 7.0 or later on a 64-bit ARM phone. If the download does not start, [open the APK file page](https://github.com/John-Pablo-void/Project-Feltline/blob/android-apk/FELTLINE-1.5-arm64.apk) and select **Download raw file**.
 
-**FELTLINE · Texas Hold’em Table Manager** is a landscape, offline scorekeeper for a physical game with 2–10 players. Deal your own cards. The app keeps track of action, fictional chips and the board count. It compares the hand categories you enter. Players check their physical cards for kickers and ties. Chips have no cash value.
+FELTLINE is an offline, landscape table manager for physical poker games with fictional chips. Install the update over the previous preview to keep local games. Each device in a room needs version 1.5. See the [roadmap](ROADMAP.md) and [verification log](DEVELOPMENT.md).
+
+## Choose a game
+
+In **New Game → Blinds** or **Host room**, choose a variant. **Presets** saves the rules for reuse without storing the roster. All tables start with equal stacks.
+
+| Game | Rules at this table |
+| --- | --- |
+| Hold’em | 2–10 seats, no limit, two hole cards, best five of seven |
+| Omaha | 2–10 seats, pot limit, exactly two of four hole cards and three board cards |
+| Short Deck | 2–10 seats, no limit, 6 through ace, A–6–7–8–9 low, flush beats full house, straight beats trips, regular blinds |
+| Five-Card Draw | 2–5 seats, no limit, regular blinds, bet, exchange zero to five cards once starting left of the button, bet again, show five. No board |
 
 ## Play on several phones
 
 Install the same app version on every phone. Join the same trusted Wi-Fi network or hotspot. The room runs on the host’s phone. No internet connection or account is required. Keep the host app in the foreground.
 
 1. Choose **Multi-phone → Host room**. Enter your own name and colour, name the table, and set the starting chips, blinds, minimum bet, rotation and level schedule. Tap **Open room** to get a new 12-character code.
-2. On each other phone choose **Multi-phone → Join room**. Enter a unique name, pick a colour and type the code. Spaces and letter case are optional. Share the code only with people at the table.
-3. The host can drag players to set clockwise order, including their own seat. Tap a seat to choose the dealer or remove a guest. Everyone sees the layout. Start with 2–10 players. The first deal locks the roster. Later seat swaps by the host only change display positions.
+2. On each other phone choose **Multi-phone → Join room**. Enter a unique name, pick a colour and type the code or scan the player QR from **Invite**. Spaces and letter case are optional. Share the code only with people at the table.
+3. The host can drag players to set clockwise order, including their own seat. Tap a seat to choose the dealer or remove a guest. Everyone sees the layout. Start with at least two players. New seats during play require late registration. Later seat swaps by the host only change display positions.
 4. Only the player whose turn it is gets betting controls. Each phone stays upright and signals its own turns if **Settings → Interface → Haptic feedback** is on. The host also plays, handles board reveals and showdown, and controls undo, redo and the next deal.
-5. The host automatically saves every accepted action. Only that phone has the game history. If a guest disconnects, try the same code and name. The host confirms the returning player before their original colour, seat and chips are restored.
+5. The host automatically saves every accepted action. Guests who selected a profile keep personal results on their own phone. After a dropped connection, **Try same code** can reclaim a seat using a temporary device ticket. Otherwise rejoin with the same name and ask the host to confirm you in person.
 6. To pause, the host selects **Menu → Pause & save**. Choose **Saved Games → Reopen room** to get a fresh code. Returning players use their original names. Approve them, then tap **Resume table**. Eliminated players can rejoin but are optional.
 7. For a single shared device choose **Saved Games → One phone** or **Menu → One phone** while hosting. The same save continues from the exact turn. You can reopen it as a room again later.
 
 If a room is unreachable, allow local network access and check that all phones are on the same private IPv4 network. Avoid guest Wi-Fi with client isolation. Some hotspots prevent devices from reaching each other. After a network change, reopen the saved room on the host and share the new code.
+
+### Automatic showdown in rooms
+
+1. At showdown, the host taps **Enter cards**, enters all five community cards, then **Confirm board**. Draw uses **Request hands** instead.
+2. Each remaining player, including the host if still in the hand, enters their own cards and taps **Confirm my cards**. Tap a selected card again to remove it. Duplicate cards are rejected. **Correct cards** allows another submission before settlement.
+3. The host reviews the best five and the allocation for every pot. Kickers decide close hands. Only exact ties split, with odd chips awarded clockwise after the dealer. Confirm **Review awards → Distribute**. **Winning five** opens the exposed combinations.
+4. To clear entries, use **Reset board and hands**. For a disconnected player or a disputed hand, select **Manual showdown**. One-phone play always uses manual showdown.
+
+The host device needs all live hands in memory to compare them. Use a host you trust. Each player receives their own draft and the board. The game saves only the exposed winning combinations and board for completed automatic showdowns. Losing hole cards and camera photos are excluded. Pausing discards unconfirmed cards.
+
+**Scan** on a phone is an optional beta. Centre one upright card corner on a light background with the rank above its suit, then tap **Read card**. The offline reader suggests one card at a time. Review it, choose **Add card** or **Enter manually**, then check the full set before confirming. Unusual type, reflections, low light and rotation can affect accuracy. Denying camera access leaves code and card entry available.
+
+### Spectators and computers
+
+Use **Invite → Display code** for spectators. Keep the player invite private. Up to eight viewers can choose **Multi-phone → Watch** and scan or enter the display code. Viewers occupy no seats and have no access to submitted cards, winning cards, player reports or game controls.
+
+For a computer, download the **[desktop display ZIP](https://github.com/John-Pablo-void/Project-Feltline/raw/refs/heads/android-apk/FELTLINE-1.5-display.zip)**. Extract it and run `node feltline-display.cjs` in that folder with Node.js 22 or 24. From a source checkout after `npm ci`, use `npm run display`. Enter the display code at the prompt and open the printed address on that computer. The helper connects to the phone over the encrypted LAN protocol. Only a read-only page is served on the computer’s loopback interface. Press Ctrl+C to stop.
+
+### Move a room to another phone
+
+After a hand, the host opens **Seats → Make host** beside a connected player. Compare the eight characters shown on both phones in person. The recipient accepts and the current host confirms **Codes match · Send**. Keep both phones open until completion. The new host chooses **Saved Games → Reopen room** and shares a fresh code. The old copy becomes read-only. Only the active history moves. Local profiles, private drafts and undone moves stay out of the transfer.
+
+If a transfer was interrupted, first check Saved Games on the recipient. Use **Recover interrupted transfer** on the old phone only if the recipient has no copy. Two active games cannot merge. If the host disappears during normal play, use the last autosave on that phone or import a backup and issue a new invite. There is no automatic election. Other players hold only the current public game state and their personal data.
+
+## Tournaments, timers and seats
+
+- Open **Tournament → Enable timed levels**. Set up to 24 levels, each with blinds, minutes, an optional ante and an optional break before the next level. The clock previews the next blinds. Finish a hand at its original stakes. A scheduled break blocks a new deal until its countdown ends. Final blinds stay in effect. Use **Pause & save** to stop the host clock between sessions.
+- Set rebuy chips for eliminated players, a one-time add-on amount per live seat and the last level for late entry. Zero disables each option. Between hands the host uses **Seats** to buy chips, register someone, sit players out or bring them back. A new room player joins by the registered name. Sitting out skips dealing and forced posts. Two active stacks are required to deal.
+- **Turn timer** sets a per-turn countdown and a bank in seconds for each player. Extra elapsed time consumes the bank. Time expiry is advisory so the app never folds a physical hand on its own. Undoing a bet does not rewind the clock.
+- **Settings → Gameplay → Quick bets** selects up to four shortcuts. A percentage uses the pot after calling. A BB shortcut sets the total wager. The keypad enforces minimums, stack and pot limits.
 
 ## Table display
 
@@ -34,6 +75,15 @@ Open **Table menu → Statistics** to see players in order of net chips. Tap a n
 - A player who receives a share of any pot wins that hand once, even if they collect multiple pots. **Shared wins** counts hands where the player split at least one pot. Win rate uses only hands dealt to that player.
 - **Total bet** includes blinds and excludes unmatched chips returned to the player. **Net** equals chips received minus total bet. **Best gain** is the largest positive net gain in one hand.
 - The chart shows the player's stack over their last 20 completed hands. Totals cover all their completed hands at this table.
+- VPIP counts hands with a voluntary investment before the flop. PFR counts hands raised before the flop. Aggression factor divides bets and raises by calls. Showdown rate here means the fraction won among showdowns reached. A share of a pot counts as a win.
+- All-in outcomes, streaks, largest losses, results by position, BB per 100 hands and a running BB chart use the big blind at each deal. Rebuys and add-ons change stack size separately from net winnings.
+
+## Profiles, awards, replay and backups
+
+- Create a **Profile** from the home screen and choose it when taking a seat. The local ID links the avatar, name and preferred colour to a personal record. **Profiles** shows lifetime results, game-by-game performance, tournament placements and achievements. Rejoining a table updates that result. A guest needs to connect to receive new results. Deleting a table leaves personal results intact.
+- Tap **Awards** on the results table or in History to review standings and **Share results** as text. **Settings → Players → Achievements and awards** controls optional honours.
+- In **History**, choose **Replay hand**. Play, pause, tap the timeline, step through individual actions or change speed from 0.5× to 4×. Recorded board cards appear as streets advance. **Cards** at settlement opens the recorded winning hands. Manual hands use the available action history.
+- **History → Backup** exports an unencrypted game JSON file, including the undo history. Keep it private. **Saved Games → Import game** checks the record and creates an independent copy. Use trusted files up to 8 MB. Personal profiles, presets and settings are local to the device. Text summaries cannot restore a game.
 
 ## Use at the table
 
@@ -42,7 +92,7 @@ Open **Table menu → Statistics** to see players in order of net chips. Tap a n
 3. In **Blinds**, enter starting chips. The app fills the big blind at about 1% of the starting stack, rounded to the nearest whole chip with a minimum of 2. The small blind is half the big blind rounded down. The minimum opening bet equals the big blind. Edit any of the three or tap **Use suggested** to restore them. Choose rotation, progression and the dealer or first pre-flop player. Changing one position updates the other.
 4. Choose **Start game**. Post the displayed blinds physically. Tap a player to check their ledger and tap the pot for contributions and entitlements. Once the hand starts, dragging seats only changes the display. The hand title opens the vertical table menu even when the menu icon is hidden.
 5. Only available moves appear. **Raise to** enters the complete street wager. **Raise by** enters the increment over the current price. The keypad shows the total and remaining balance. Use **All-in** for a short stack. Play advances immediately after an accepted action. To review a move before committing it, turn on **Settings → Players → Confirm betting actions**. Reveal real cards as the stage changes. When further betting is impossible, use the reveal buttons to run out the board.
-6. At showdown, select contenders separately for each pot. Choose the **Rank** button for each selected player and enter their hand category. Only the strongest category in that pot wins. For equal categories, compare the cards and kickers yourself and deselect weaker hands. Leave multiple winners selected only for an exact tie. **Hand guide** opens the rankings in the rulebook.
+6. At manual showdown, select contenders separately for each pot. Choose the **Rank** button for each selected player and enter their hand category. Only the strongest category in that pot wins. For equal categories, compare the cards and kickers yourself and deselect weaker hands. Leave multiple winners selected only for an exact tie. **Hand guide** opens the rankings in the rulebook.
 7. For manual payouts, leave every selected player in a pot unranked and select only the winners. Tap a selected category again to clear it. A partly ranked pot blocks distribution. Check **Review awards** and confirm with **Distribute**. A win by fold pays automatically. The table stays on the winner until you tap **Next hand** or **Finish game**. The centre shows the total awarded. Each seat shows the net gain or loss beside its name and the updated stack below. Tap a seat for the full details. SB and BB markers are larger before the flop.
 8. Each accepted change is saved immediately. Open **Saved Games** to resume, rename, delete, or inspect a table. **History → Export** shares a text report through the OS, or downloads it on web. Only the active branch is exported. An export is a report and cannot restore a save.
 9. Settings include Casino, Dark, Light and Mirage, player palettes, table and card styles, audio and haptics, effects, accessibility and display preferences. Gameplay defaults only affect new games. **Apply defaults** saves edited blind values. Other switches save immediately. The rulebook and hand rankings are bundled with the app.
@@ -82,6 +132,8 @@ npm run ui
 npx expo export --platform android --platform ios --output-dir dist-native
 ```
 
+The card-reader regression test renders synthetic JPEGs with DejaVu Sans, DejaVu Serif, Liberation Sans and Liberation Serif. Install these fonts to reproduce the Linux font coverage. On a modified reader, run `npm run ui -- tests/recognition.spec.ts`. After changing the built-in reference shapes, use `CHROMIUM=/usr/bin/chromium node scripts/card-templates.cjs` to regenerate the occupancy masks and rerun the tests.
+
 The LAN integration test needs a JDK with java and javac on PATH and TCP port 42839 free on loopback. It runs the Android Java socket implementation with the same TypeScript protocol as the app. The browser tests use Python 3 to serve dist/ on 127.0.0.1 port 4076. With Chromium already installed use `CHROMIUM=/usr/bin/chromium npm run ui` instead of downloading a browser. Regenerate dist/ after source changes. The UI tests cover drag and tap behaviour, keypad and confirmation orientation, action label rotation, player statistics, pot stacks, results, side pots, history, restart, preferences, archive operations and landscape viewports. Simulated edge padding exercises constrained layouts. It does not emulate OS insets or system gestures. Native bundle export checks Metro and Hermes compilation only. See [DEVELOPMENT.md](DEVELOPMENT.md) for the run log.
 
 ## Android APK using EAS
@@ -99,12 +151,12 @@ Run init once to link the project. The preview profile explicitly requests an in
 
 ### Install on your phone
 
-The supplied **FELTLINE-1.4-arm64.apk** is a locally built release preview for 64-bit ARM phones with Android 7.0 (API 24) or later. It uses the same package and preview signing certificate as 1.0, 1.1, 1.2 and 1.3, with Android version code 5. Install over your previous preview to keep local games. See DEVELOPMENT.md for the exact file and certificate digests. The signing key is separate from the source archive. A later EAS release with a different signature will require removing this preview first, which can erase game data. For long-running tables, use a build signed with a key that you control and can reuse.
+The supplied **FELTLINE-1.5-arm64.apk** is a locally built release preview for 64-bit ARM phones with Android 7.0 (API 24) or later. It uses the same package and preview signing certificate as previews 1.0–1.4, with Android version code 6. Install over your previous preview to keep local games. See DEVELOPMENT.md for the exact file and certificate digests. The signing key is separate from the source archive. A later EAS release with a different signature will require removing this preview first, which can erase game data. For long-running tables, use a build signed with a key that you control and can reuse.
 
 1. Use the download link above on your phone, or copy the APK to Downloads. Verify that you trust its source and signature.
 2. Open it from Files. If Android asks, grant that particular app permission to install unknown apps. Tap **Install**, then revoke the temporary permission.
 3. Open FELTLINE in landscape. Try a two-player hand, close the app, and resume under Saved Games with airplane mode enabled.
-4. To update in place you need the same package and signing key. Export your summaries before uninstalling or clearing storage. Both actions can permanently erase games. A locally signed preview and EAS build may use different keys.
+4. To update in place you need the same package and signing key. Back up games before uninstalling or clearing storage. Both actions can permanently erase games. A locally signed preview and EAS build may use different keys.
 
 ### Local Android alternative
 
@@ -154,7 +206,7 @@ npx eas-cli@latest build --platform ios --profile production --wait
 - **src/engine/betting.ts** owns move legality, raise quotes, posting and reopening. The pre-flop bring-in is the BB even if the BB is short, except when only one stack can respond. The post-flop opening minimum is the larger of the configured opening and current BB. Short raises preserve the last full increment. An already acting player, including a checker, must face at least that much cumulative increase to raise again. When every opponent is all-in, the last live stack may match or fold if chips are owed. No further raises are possible.
 - **src/engine/pots.ts** slices contributions at distinct levels. Folded chips stay, adjacent slices with the same eligible players merge, and a single contributor's unmatched amount is returned when betting closes. The preview and final award share one category comparison per pot. Odd chips go to tied winners in logical order beginning immediately after the button, independently per pot. Every transition checks the sum of stacks plus outstanding chips. After distribution, contributions are retained for reporting only.
 - **src/storage/** persists the initial setup, event array, undo cursor and metadata in one versioned SQLite key per game. Web QA uses localStorage. The cursor moves by replay, including across hand boundaries. A new move after undo asks before replacing the redo branch. The current view updates only after storage succeeds. Configuration uses its own key. Rank-aware award events are marked when saved. Older distributions replay with 1.0 rules, including in history exports. Unknown game versions fail closed. The statistics screen and text export derive their totals from the same replay function, without changing the saved format.
-- **src/room/** verifies seat ownership and turn revisions on the host. A room save adds an optional host player index. Only the live snapshot and connection status go to guests. Codes encode a private network address and a random 35-bit secret. Each connection uses a separate random challenge and XChaCha20-Poly1305 authenticated messages. Use a trusted network and verify returning players in person. There is no public relay or identity service.
+- **src/room/** verifies seat ownership and turn revisions on the host. A room save adds an optional host player index. Each guest receives a filtered snapshot and their own statistics. A separate display code gives access to a public projection. Codes encode a private network address and a random 35-bit secret. Each connection uses ephemeral X25519 keys, HKDF-SHA256 with the invite and transcript, and ordered XChaCha20-Poly1305 authenticated messages. Use a trusted network and verify returning players in person. There is no public relay or identity service.
 - **modules/feltline-lan/** contains the Android and iOS TCP transports for the Expo build. The host listens on port 42839 on a local interface. Sessions close when leaving a room. Codes and sockets are temporary.
 - **src/app/** contains Expo Router screens. **src/screens/** separates table presentation, keypad and showdown. **src/components/** and **src/theme.ts** supply layout, motion, gesture and appearance primitives. Reanimated and Gesture Handler handle motion independently of the ledger. Expo UI supplies switches. Assets are original illustrations, textures and sound. Font and icon licence notices are in About and src/licenses.json.
 
@@ -165,5 +217,5 @@ All tables start with equal stacks of up to 1,000,000 whole chips per player. Fi
 - If Expo cannot reach its compatibility API, check your proxy first. Use `EXPO_OFFLINE=1 npx expo install --check` for the local SDK map. This cannot verify online metadata.
 - If Gradle reports an unavailable compiler, check `javac -version` and `./gradlew -q javaToolchains`. A 403 after a Maven redirect requires access to the destination on the build host. Keep TLS and checksum verification enabled.
 - For a stale Metro cache, use `npx expo start --clear`. For an unexpected turn, compare the logical order with the physical seat in player details. Undo accidental blind changes by undoing the next deal.
-- Game saves stay on the host. Connected players see table data including names, colours, moves and chip totals. Android automatic backup is disabled. Export before replacing devices. The app provides no accounts, cloud sync, deck scanner, hand evaluator, rebuys, antes, straddles or monetary features.
+- Game saves stay on the host. Connected players see table data including names, colours, moves and chip totals. Android automatic backup is disabled. Export before replacing devices. Profiles are device-local. The game uses physical cards and fictional chips. There are no accounts, cloud sync, straddles or monetary features.
 - The interface is English. Very long names and large type may truncate in compact controls. Tap the seat for full details. Replaying a very long history and rewriting a single game document per action can take longer on older devices. Avoid simultaneous editing from multiple web tabs.

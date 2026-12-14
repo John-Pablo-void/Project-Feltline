@@ -1,3 +1,10 @@
+import { Timer, Changes } from './competition';
+import { stageName } from '@/engine/schedule';
+import { people, disk } from '@/storage/preferences';
+import { tableReport } from '@/storage/statistics';
+import { CardTable, Winners } from './cards';
+import { Invite } from './invite';
+
 import { useCallback, useEffect, useState, useRef } from 'react';
 import { View, ScrollView, Pressable, BackHandler } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
@@ -9,9 +16,9 @@ import { TableMenu } from '@/screens/table-menu';
 import type { Moment } from '@/screens/table-moment';
 import { Surface, T, Overlay, Button, Tag } from '@/components/ui';
 import { useDesign, row, grow } from '@/theme';
-import { type Action, streets } from '@/engine/model';
+import { type Action } from '@/engine/model';
 import type { Board } from '@/storage/play';
-import type { Snapshot } from '@/room/host';
+import type { Snapshot, CardCommand } from '@/room/host';
 import { allocation } from '@/engine/pots';
 import { TableBoard, type Flight } from '@/screens/table-board';
 import { Keypad, Bar, Details } from '@/screens/actions';
@@ -25,11 +32,29 @@ type SessionProps = {
   room?: Snapshot;
   code?: string;
   solo?: () => void;
+  offer?: (seat: number) => void;
+  profile?: string;
   sending?: boolean;
+  display?: string;
+  cards?: (cmd: CardCommand, revision: number) => void;
 };
-export function Session({ board: r, submit, home, room, code, solo, sending }: SessionProps) {
+export function Session({
+  board: r,
+  submit,
+  home,
+  room,
+  code,
+  solo,
+  sending,
+  display,
+  cards,
+  profile,
+  offer,
+}: SessionProps) {
   const { t, p, move } = useDesign();
   const s = r.state;
+  const [auto, choose] = useState<number>(),
+    [dialog, modal] = useState<'winners' | 'invite' | 'adjust'>();
   const guest = !!room && room.me !== room.host;
   const mine = !room || room.me === s.actor;
   const before = useRef(r);
@@ -41,6 +66,40 @@ export function Session({ board: r, submit, home, room, code, solo, sending }: S
   const [error, fail] = useState('');
   const [flight, fly] = useState<Flight>();
   const [moment, announce] = useState<Moment>();
+  useEffect(() => {
+    try {
+      const source = r.lineage ?? r.id;
+      if (room && room.personal && profile) people.bind(source, room.me, profile);
+      const ids = room ? [room.me] : s.players.map((_, i) => i);
+      const bound = ids.filter((i) => people.linked(source, i));
+      if (!bound.length) return;
+      const report = room ? undefined : tableReport(disk.load(r.id));
+      for (const i of bound) {
+        const player = room?.personal ?? report?.players[i];
+        if (player)
+          people.remember(source, i, {
+            source: source + '-' + i,
+            table: r.name,
+            player,
+            at: r.edited,
+            tournament: !!s.rules.tournament || s.rules.mode !== 'Off',
+          });
+      }
+    } catch (e) {
+      const timer = setTimeout(() => fail('Profile results could not be saved. ' + String(e)), 0);
+      return () => clearTimeout(timer);
+    }
+  }, [
+    room,
+    profile,
+    r.lineage,
+    r.edited,
+    r.name,
+    r.id,
+    s.players,
+    s.rules.mode,
+    s.rules.tournament,
+  ]);
   const sound = useAudioPlayer(require('../../assets/chip.wav'));
   useEffect(() => {
     if (!flight) return;
@@ -57,13 +116,14 @@ export function Session({ board: r, submit, home, room, code, solo, sending }: S
     useCallback(() => {
       const back = BackHandler.addEventListener('hardwareBackPress', () => {
         if (error) fail('');
+        else if (dialog) modal(undefined);
         else if (pending) ask(undefined);
         else if (panel === null) show('menu');
         else show(null);
         return true;
       });
       return () => back.remove();
-    }, [error, pending, panel]),
+    }, [error, pending, panel, dialog]),
   );
   function perform(item: Action | number, confirmed = false) {
     if (
@@ -97,6 +157,7 @@ export function Session({ board: r, submit, home, room, code, solo, sending }: S
     if (prev.edited === r.edited) return;
     before.current = r;
     setDialogRevision(r.edited);
+    modal(undefined);
     ask(undefined);
     show((old) => (old === 'key' ? null : old));
     fly(undefined);
@@ -156,20 +217,35 @@ export function Session({ board: r, submit, home, room, code, solo, sending }: S
           style={grow}
         >
           <T one bold color={t.gold}>
-            #{s.hand} · {s.result ? (champion ? 'Champion' : 'Hand complete') : streets[s.stage]}
+            #{s.hand} · {s.result ? (champion ? 'Champion' : 'Hand complete') : stageName(s)}
             {room ? ' · ' + room.players[room.me].name + (myTurn ? ' · Your turn' : '') : ''}
           </T>
           <T one size="micro">
-            {room ? (guest ? 'Guest' : 'Host') + ' · ' + code : r.name} ·{' '}
-            {missing ? missing + ' offline' : 'Menu'}
+            {room
+              ? (guest ? 'Guest' : 'Host') + ' · ' + (dialog === 'invite' ? '••••' : code)
+              : r.name}{' '}
+            · {missing ? missing + ' offline' : 'Menu'}
           </T>
         </Pressable>
         <T one size="small" style={{ flexShrink: 1 }}>
           Lv {s.level}　 SB {s.small}　 BB {s.big}
         </T>
+        {display && <Button small label="Invite" on={() => modal('invite')} />}
+        {room && review && !room.entry && auto !== r.edited && (
+          <Button small primary label="Enter cards" on={() => choose(r.edited)} />
+        )}
+        {s.show && <Button small label="Winning five" on={() => modal('winners')} />}
         {!guest && history}
       </View>
-      {review ? (
+      {!!r.clock && <Timer b={r} />}
+      {room && cards && !s.result && s.stage === 4 && (room.entry || auto === r.edited) ? (
+        <CardTable
+          key={r.edited + '-' + room.entry?.generation}
+          room={room}
+          send={(cmd) => cards(cmd, r.edited)}
+          cancel={() => choose(undefined)}
+        />
+      ) : review ? (
         <Showdown s={s} act={perform} />
       ) : (
         <>
@@ -189,6 +265,12 @@ export function Session({ board: r, submit, home, room, code, solo, sending }: S
                 icon={ChartColumn}
                 label="Player stats"
                 on={() => router.push({ pathname: '/statistics', params: { id: r.id } })}
+              />
+              <Button small label="Seats" on={() => modal('adjust')} />
+              <Button
+                small
+                label="Awards"
+                on={() => router.push({ pathname: '/awards', params: { id: r.id } })}
               />
               <Button
                 primary
@@ -220,6 +302,29 @@ export function Session({ board: r, submit, home, room, code, solo, sending }: S
             <Bar s={s} angle={angle} act={perform} keypad={() => show('key')} />
           )}
         </>
+      )}
+      {dialog === 'adjust' && s.result && !guest && (
+        <Changes
+          offer={offer}
+          info={room}
+          b={r}
+          close={() => modal(undefined)}
+          perform={(a) => {
+            modal(undefined);
+            perform(a);
+          }}
+        />
+      )}
+      {dialog === 'invite' && display && code && (
+        <Invite code={code} display={display} close={() => modal(undefined)} />
+      )}
+      {dialog === 'winners' && s.show && (
+        <Overlay>
+          <ScrollView contentContainerStyle={{ gap: 10 }}>
+            <Winners show={s.show} names={s.players.map((p) => p.name)} />
+          </ScrollView>
+          <Button label="Done" on={() => modal(undefined)} />
+        </Overlay>
       )}
       {ready && panel === 'key' && mine && who && (
         <Keypad s={s} angle={angle} close={close} act={perform} />

@@ -1,3 +1,4 @@
+import { Options } from './competition';
 import { useState } from 'react';
 import { View, Pressable, ScrollView } from 'react-native';
 import { Check } from '@/components/icons';
@@ -122,7 +123,7 @@ export function ruleError(r: Rules) {
 }
 export function RulesForm({
   r,
-  set,
+  set: update,
   n,
   suggest = false,
 }: {
@@ -132,6 +133,22 @@ export function RulesForm({
   suggest?: boolean;
 }) {
   const { t } = useDesign();
+  function set(x: Rules) {
+    const tour = x.tournament;
+    update(
+      tour
+        ? {
+            ...x,
+            tournament: {
+              ...tour,
+              levels: tour.levels.map((v, i) =>
+                i === 0 ? { ...v, small: x.small, big: x.big } : v,
+              ),
+            },
+          }
+        : x,
+    );
+  }
   const [page, go] = useState(0);
   const err = ruleError(r);
   const values = suggestedBets(r.stack);
@@ -190,70 +207,75 @@ export function RulesForm({
         )}
         {!!err && <T color={t.danger}>{err}</T>}
       </Panel>
+      <Options r={r} set={set} />
       <Panel>
         <Toggle label="Rotate dealer" value={r.rotate} set={(rotate) => set({ ...r, rotate })} />
-        <Tag>Blind progression</Tag>
-        <Choices
-          options={['Off', 'Fixed', 'Multiplier'] as const}
-          value={r.mode}
-          set={(mode) => {
-            go(0);
-            set({
-              ...r,
-              mode,
-              step: r.step || 5,
-              every: r.every || 10,
-              percent: r.percent >= 101 && r.percent <= 1000 ? r.percent : 200,
-            });
-          }}
-        />
-        {r.mode !== 'Off' && (
-          <View style={wrap}>
-            {field('every', 'Hands per level')}
-            {r.mode === 'Fixed'
-              ? field('step', 'Add to SB (BB adds twice this)')
-              : field('percent', 'Next level % (150 = ×1.5)')}
-          </View>
-        )}
-        {!err && (
+        {!r.tournament && (
           <>
-            <Tag>
-              Blind schedule · {last} {last === 1 ? 'level' : 'levels'}
-            </Tag>
-            <View style={wrap}>
-              {Array.from({ length: Math.min(8, last - offset) }, (_, j) => {
-                const hand = (offset + j) * r.every + 1;
-                const l = levelAt(r, n, hand);
-                return (
-                  <View
-                    key={hand}
-                    style={{
-                      padding: 10,
-                      backgroundColor: t.bg,
-                      borderRadius: t.radius,
-                      minWidth: 112,
-                      flexGrow: 1,
-                    }}
-                  >
-                    <T color={t.muted} size="small">
-                      Hand {hand}
-                    </T>
-                    <T bold>
-                      {l.small} / {l.big}
-                    </T>
-                  </View>
-                );
-              })}
-            </View>
-            {last > 8 && (
-              <View style={row}>
-                <Button label="Earlier" disabled={!offset} on={() => go(offset - 8)} />
-                <Button label="Later" disabled={offset + 8 >= last} on={() => go(offset + 8)} />
+            <Tag>Blind progression</Tag>
+            <Choices
+              options={['Off', 'Fixed', 'Multiplier'] as const}
+              value={r.mode}
+              set={(mode) => {
+                go(0);
+                set({
+                  ...r,
+                  mode,
+                  step: r.step || 5,
+                  every: r.every || 10,
+                  percent: r.percent >= 101 && r.percent <= 1000 ? r.percent : 200,
+                });
+              }}
+            />
+            {r.mode !== 'Off' && (
+              <View style={wrap}>
+                {field('every', 'Hands per level')}
+                {r.mode === 'Fixed'
+                  ? field('step', 'Add to SB (BB adds twice this)')
+                  : field('percent', 'Next level % (150 = ×1.5)')}
               </View>
             )}
-            <T size="small" color={t.muted}>
-              Final level repeats. Post-flop minimum rises with the big blind.
-            </T>
+            {!err && (
+              <>
+                <Tag>
+                  Blind schedule · {last} {last === 1 ? 'level' : 'levels'}
+                </Tag>
+                <View style={wrap}>
+                  {Array.from({ length: Math.min(8, last - offset) }, (_, j) => {
+                    const hand = (offset + j) * r.every + 1;
+                    const l = levelAt(r, n, hand);
+                    return (
+                      <View
+                        key={hand}
+                        style={{
+                          padding: 10,
+                          backgroundColor: t.bg,
+                          borderRadius: t.radius,
+                          minWidth: 112,
+                          flexGrow: 1,
+                        }}
+                      >
+                        <T color={t.muted} size="small">
+                          Hand {hand}
+                        </T>
+                        <T bold>
+                          {l.small} / {l.big}
+                        </T>
+                      </View>
+                    );
+                  })}
+                </View>
+                {last > 8 && (
+                  <View style={row}>
+                    <Button label="Earlier" disabled={!offset} on={() => go(offset - 8)} />
+                    <Button label="Later" disabled={offset + 8 >= last} on={() => go(offset + 8)} />
+                  </View>
+                )}
+                <T size="small" color={t.muted}>
+                  Final level repeats. Post-flop minimum rises with the big blind.
+                </T>
+              </>
+            )}
           </>
         )}
       </Panel>

@@ -1,6 +1,7 @@
 import { Image, View, useWindowDimensions, ScrollView } from 'react-native';
 import { router } from 'expo-router';
 import {
+  Users,
   Wifi,
   PlusCircle,
   Layers,
@@ -17,7 +18,7 @@ import { row, center, useDesign } from '@/theme';
 export default function Home() {
   const { t, p } = useDesign();
   const { width, height } = useWindowDimensions();
-  const unit = Math.min(width / 850, height / 400, 1.65);
+  const unit = Math.min(width / 850, height / 444, 1.65);
   const line = { height: 1, flex: 1, backgroundColor: t.shade, opacity: 0.7 };
   return (
     <Surface style={center}>
@@ -70,7 +71,7 @@ export default function Home() {
             FELTLINE
           </T>
           <T bold one size={13 * unit} style={{ letterSpacing: 2.4 * unit }}>
-            TEXAS HOLD’EM TABLE MANAGER
+            POKER TABLE MANAGER
           </T>
           <View style={[row, { marginTop: 17 * unit, width: '75%', gap: 12 }]}>
             <View style={line} />
@@ -113,6 +114,13 @@ export default function Home() {
             icon={Settings2}
             style={{ height: 47 * unit }}
             on={() => router.push('/settings')}
+          />
+          <Button
+            big
+            label="Profiles"
+            icon={Users}
+            style={{ height: 47 * unit }}
+            on={() => router.push('/profiles')}
           />
           {p.rules && (
             <Button

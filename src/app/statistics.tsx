@@ -5,13 +5,22 @@ import Svg, { Path, Circle } from 'react-native-svg';
 import { useLocalSearchParams } from 'expo-router';
 import { T, Page, Panel, Tag } from '@/components/ui';
 import { disk } from '@/storage/preferences';
-import { tableReport, signed, type PlayerStats } from '@/storage/statistics';
+import { tableReport, percent, signed, type PlayerStats } from '@/storage/statistics';
 import { useDesign, row, grow } from '@/theme';
 
-function Stacks({ values, compact }: { values: number[]; compact: boolean }) {
+export function Stacks({
+  values,
+  compact,
+  title = 'Stack',
+}: {
+  values: number[];
+  compact: boolean;
+  title?: string;
+}) {
   const { t } = useDesign();
   const [width, resize] = useState(0);
   const last = values.length - 1;
+  if (!last && title !== 'Stack') return null;
   if (!last)
     return (
       <T size="small" color={t.muted}>
@@ -28,7 +37,8 @@ function Stacks({ values, compact }: { values: number[]; compact: boolean }) {
     <View style={{ gap: 3 }}>
       <View style={row}>
         <T bold size="small" style={grow}>
-          Stack · last {last} {last === 1 ? 'hand' : 'hands'}
+          {title} · last {last}{' '}
+          {title === 'Games' ? (last === 1 ? 'game' : 'games') : last === 1 ? 'hand' : 'hands'}
         </T>
         <T bold size="small" color={t.gold}>
           {values[0]} → {values[last]}
@@ -68,6 +78,14 @@ function Detail({ player }: { player: PlayerStats }) {
     ['Received', player.received],
     ['Best gain', signed(player.best)],
     ['Folds', player.folds],
+    ['VPIP', percent(player.vpip, player.played)],
+    ['PFR', percent(player.pfr, player.played)],
+    ['Aggression', player.aggression],
+    ['Showdown', percent(player.showWins, player.showdowns)],
+    ['Worst hand', signed(player.worst)],
+    ['Best streak', player.streak],
+    ['All-ins won', player.allWon + ' / ' + player.all],
+    ['BB / 100', player.played ? ((player.bb * 100) / player.played).toFixed(1) : '—'],
   ] as const;
   return (
     <ScrollView contentContainerStyle={{ gap: 10 }}>
@@ -108,6 +126,18 @@ function Detail({ player }: { player: PlayerStats }) {
           ))}
         </View>
         <Stacks values={player.stacks} compact={compact} />
+        <Stacks values={player.trend.slice(-101)} compact={compact} title="Net BB" />
+        <Tag>Position · played · won · net</Tag>
+        {Object.entries(player.positions).map(([name, p]) => (
+          <T key={name}>
+            {name}　{p.hands}　{p.wins}　{signed(p.net)}
+          </T>
+        ))}
+        <T color={t.muted} size="micro">
+          VPIP counts voluntary pre-flop investments. PFR counts pre-flop raises. Aggression divides
+          bets and raises by calls. Showdown counts hands won when cards were shown. BB / 100 uses
+          each hand’s big blind.
+        </T>
         <T color={t.muted} size="micro">
           Bets include blinds and exclude returned chips. Winning any share counts once per hand.
         </T>

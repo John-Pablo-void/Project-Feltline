@@ -98,19 +98,24 @@ export function Showdown({ s, act }: { s: State; act: (a: Action) => void }) {
           </T>
         )}
         <ScrollView style={grow} contentContainerStyle={{ ...wrap, gap: 4, paddingVertical: 2 }}>
-          {ranks.map(([title], i) => (
-            <Button
-              key={title}
-              small
-              label={title}
-              style={{ width: '48%', flexGrow: 1, minHeight: 36 * p.scale }}
-              disabled={!contenders.length}
-              primary={s.categories[target] === i}
-              on={() =>
-                act({ type: 'Rank', rank: s.categories[target] === i ? -1 : i, id: target })
-              }
-            />
-          ))}
+          {ranks.map((_, slot) => {
+            const i =
+              s.rules.variant === 'Short Deck' && (slot === 3 || slot === 4) ? 7 - slot : slot;
+            const title = ranks[i][0];
+            return (
+              <Button
+                key={title}
+                small
+                label={title}
+                style={{ width: '48%', flexGrow: 1, minHeight: 36 * p.scale }}
+                disabled={!contenders.length}
+                primary={s.categories[target] === i}
+                on={() =>
+                  act({ type: 'Rank', rank: s.categories[target] === i ? -1 : i, id: target })
+                }
+              />
+            );
+          })}
         </ScrollView>
         <Button
           label="Hand guide"

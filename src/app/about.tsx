@@ -14,21 +14,21 @@ export default function About() {
           style={{ width: '38%', height: 195 }}
         />
         <Panel style={grow}>
-          <Tag>Feltline · 1.4</Tag>
+          <Tag>Feltline · 1.5</Tag>
           <T bold size="lead">
-            Texas Hold’em Table Manager
+            Poker Table Manager
           </T>
           <T>
             Play with physical cards and chips. Feltline tracks turns, bets and results offline.
-            Choose winners from the real hands at your table.
+            Choose winners manually or confirm cards in a room.
           </T>
           <T>
             All points are fictional and have no monetary value. Saves stay on this device. Export
-            summaries before uninstalling.
+            backups before uninstalling.
           </T>
           <T size="small">Set in Cinzel and Manrope · Open Font License. Icons by Lucide.</T>
           <Button
-            label={read ? 'Hide licences' : 'Font and icon licences'}
+            label={read ? 'Hide licences' : 'Open-source licences'}
             on={() => toggle(!read)}
           />
         </Panel>

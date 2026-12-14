@@ -1,3 +1,6 @@
+import { capacity } from '../engine/schedule';
+import { cards, evaluate, holeCount, communityCount, type Show } from '../engine/cards';
+import { pots } from '../engine/pots';
 import { engine } from '../engine/game';
 import {
   assert,
@@ -7,11 +10,29 @@ import {
   type Move,
   type Action,
 } from '../engine/model';
+import { tableReport, type PlayerStats } from '../storage/statistics';
 import { replay, type Game, type RecordV1 } from '../storage/history';
-import { boardOf, commit, type Board, type Store } from '../storage/play';
+import { boardOf, checkpoint, commit, type Board, type Store } from '../storage/play';
 
 export type CreateRoom = { name: string; rules: Rules; player: Member } | { saved: RecordV1 };
+export type CardCommand = {
+  kind: 'board' | 'hand' | 'manual' | 'settle';
+  cards?: string[];
+  generation?: number;
+  review?: number;
+};
 export type Snapshot = {
+  personal?: PlayerStats;
+  spectator?: boolean;
+  audience?: number;
+  entry?: {
+    board: string[];
+    own?: string[];
+    waiting: number[];
+    review: number;
+    preview?: Show;
+    generation: number;
+  };
   name: string;
   rules: Rules;
   players: Member[];
@@ -42,7 +63,8 @@ export function member(input: Member): Member {
   return { name: input.name.trim(), color: input.color };
 }
 
-function move(input: Move): Move {
+function move(input: Move | { type: 'Draw'; count: number }): Action {
+  if (input.type === 'Draw') return { type: 'Draw', count: input.count };
   switch (input?.type) {
     case 'Check':
     case 'Call':
@@ -61,6 +83,136 @@ function move(input: Move): Move {
 // Only this phone owns the record. Socket identities never come from guest messages.
 export class RoomHost {
   private seats: Seat[];
+  private retired = false;
+  successor(id: number) {
+    const peer = this.seats[id]?.peer;
+    assert(
+      peer &&
+        peer !== 'host' &&
+        this.game &&
+        this.board?.state.result &&
+        !this.requests.length &&
+        !this.retired,
+      'Choose a connected player between hands.',
+    );
+    return peer;
+  }
+  transferable(id: number, target: string) {
+    this.successor(id);
+    this.pause();
+    const r = this.game!.record;
+    const record: RecordV1 = {
+      ...r,
+      id: target,
+      lineage: r.lineage ?? r.id,
+      roomHost: id,
+      events: r.events.slice(0, r.cursor),
+    };
+    return JSON.stringify(record);
+  }
+  retire(id: number) {
+    this.successor(id);
+    const r = this.game!.record;
+    assert(this.store.load(r.id).edited === r.edited, 'The game changed.');
+    this.store.save({
+      ...r,
+      transferPending: true,
+      retired: this.seats[id].member.name,
+      edited: Math.max(Date.now(), r.edited + 1),
+    });
+    this.retired = true;
+  }
+
+  acknowledgeTransfer() {
+    const r = this.store.load(this.game!.record.id);
+    assert(this.retired && r.transferPending && r.retired, 'Transfer already acknowledged.');
+    this.store.save({ ...r, transferPending: undefined });
+  }
+  private reports?: PlayerStats[];
+  private viewers = new Set<string>();
+  private tableCards?: string[];
+  private holes: Record<number, string[]> = {};
+  private generation = 0;
+  private review = 0;
+  watch(peer: string) {
+    assert(
+      peer !== 'host' &&
+        this.find(peer) < 0 &&
+        !this.requests.some((r) => r.peer === peer) &&
+        this.viewers.size < 8,
+      'Display unavailable.',
+    );
+    this.viewers.add(peer);
+  }
+  private clear() {
+    this.holes = {};
+    this.tableCards = undefined;
+    this.generation++;
+  }
+  private entry(me: number) {
+    if (!this.tableCards || !this.board) return;
+    const s = this.board.state;
+    const waiting = [...new Set(pots(s).list.flatMap((p) => p.eligible))].filter(
+      (i) => !this.holes[i],
+    );
+    return {
+      board: this.tableCards,
+      own: this.holes[me],
+      waiting,
+      review: this.review,
+      generation: this.generation,
+      preview:
+        me === this.find('host') && !waiting.length
+          ? evaluate(s, this.tableCards, this.holes)
+          : undefined,
+    };
+  }
+  cards(peer: string, revision: number, cmd: CardCommand) {
+    const player = this.find(peer),
+      b = this.board;
+    assert(
+      b && b.edited === revision && b.state.stage === 4 && !b.state.result && player >= 0,
+      'Showdown closed.',
+    );
+    const s = b.state,
+      v = s.rules.variant;
+    if (cmd.kind === 'hand') {
+      assert(
+        this.tableCards &&
+          cmd.generation === this.generation &&
+          pots(s).list.some((p) => p.eligible.includes(player)),
+        'Check the current board.',
+      );
+      cards(cmd.cards, holeCount(v), v);
+      const all = [
+        ...this.tableCards,
+        ...Object.entries(this.holes).flatMap(([i, h]) => (Number(i) === player ? [] : h)),
+        ...cmd.cards,
+      ];
+      cards(all, all.length, v);
+      this.holes[player] = cmd.cards.slice();
+      this.review++;
+      return;
+    }
+    assert(peer === 'host', 'Only the host can manage showdown.');
+    if (cmd.kind === 'board') {
+      cards(cmd.cards, communityCount(v), v);
+      this.clear();
+      this.tableCards = cmd.cards.slice();
+    } else if (cmd.kind === 'manual') this.clear();
+    else if (cmd.kind === 'settle') {
+      const show = this.entry(player)?.preview;
+      assert(
+        show && this.game && cmd.review === this.review && cmd.generation === this.generation,
+        'Check all cards first.',
+      );
+      const payout = { type: 'Resolve', show } as const;
+      this.game = commit(this.store, this.game, payout);
+      this.board = boardOf(this.game, payout);
+      this.updateReports();
+      this.clear();
+    } else throw new Error('Invalid entry.');
+  }
   private game?: Game;
   private board?: Board;
   private dealer = 0;
@@ -74,12 +226,16 @@ export class RoomHost {
   ) {
     if ('saved' in options) {
       const r = options.saved;
+      assert(!r.retired, 'This game has a new host.');
       this.game = replay(engine, r);
-      assert(r.roomHost !== undefined && r.setup.players[r.roomHost], 'This is not a room save.');
+      assert(
+        r.roomHost !== undefined && this.game.state.players[r.roomHost],
+        'This is not a room save.',
+      );
       this.name = r.name;
       this.rules = r.setup.rules;
-      this.seats = r.setup.players.map((member, i) => ({
-        member,
+      this.seats = this.game.state.players.map(({ name, color }, i) => ({
+        member: { name, color },
         peer: i === r.roomHost ? 'host' : undefined,
       }));
       this.dealer = this.game.state.dealer;
@@ -97,10 +253,19 @@ export class RoomHost {
   }
   snapshot(peer = 'host'): Snapshot | undefined {
     const me = this.find(peer);
-    if (me < 0) return;
+    const spectator = this.viewers.has(peer);
+    if (me < 0 && !spectator) return;
+    const board =
+      spectator && this.board
+        ? { ...this.board, last: undefined, state: { ...this.board.state, show: undefined } }
+        : this.board;
     const s = this.game?.state;
     return {
       me,
+      spectator,
+      personal: !spectator && this.board ? this.reports?.[me] : undefined,
+      audience: this.viewers.size,
+      entry: spectator ? undefined : this.entry(me),
       host: this.find('host'),
       dealer: s?.dealer ?? this.dealer,
       name: this.name,
@@ -111,15 +276,20 @@ export class RoomHost {
       seats: s?.seats ?? this.seats.map((_, i) => i),
       connected: this.seats.map((q) => !!q.peer),
       required: this.seats.map(
-        (_, i) => !s || !!s.players[i].stack || (!s.result && !s.players[i].out),
+        (_, i) =>
+          !s || (!s.players[i].away && (!!s.players[i].stack || (!s.result && !s.players[i].out))),
       ),
       savedHand: s?.hand,
-      board: this.board,
+      board,
     };
   }
   join(peer: string, player: Member) {
     assert(
-      peer && peer !== 'host' && this.find(peer) < 0 && !this.requests.some((q) => q.peer === peer),
+      peer &&
+        !this.viewers.has(peer) &&
+        peer !== 'host' &&
+        this.find(peer) < 0 &&
+        !this.requests.some((q) => q.peer === peer),
       'Already connected.',
     );
     const m = member(player);
@@ -134,7 +304,7 @@ export class RoomHost {
       return 'pending';
     }
     assert(!this.game, 'Use the same player name as in the saved game.');
-    assert(this.seats.length < 10, 'The room is full.');
+    assert(this.seats.length < capacity(this.rules), 'The room is full.');
     this.seats.push({ member: m, peer });
     return 'joined';
   }
@@ -146,6 +316,7 @@ export class RoomHost {
   }
   leave(peer: string) {
     if (peer === 'host') return;
+    this.viewers.delete(peer);
     const i = this.find(peer);
     if (i >= 0) this.seats[i].peer = undefined;
     this.requests = this.requests.filter((q) => q.peer !== peer);
@@ -170,6 +341,16 @@ export class RoomHost {
   button(id: number) {
     assert(!this.game && this.seats[id], 'The dealer is locked.');
     this.dealer = id;
+  }
+  private updateReports() {
+    if (this.game)
+      this.reports = tableReport(this.game.record).players.map((q) => ({
+        ...q,
+        trend: q.trend.slice(-101),
+      }));
+  }
+  pause() {
+    if (!this.retired && this.game && this.board) checkpoint(this.store, this.game);
   }
   start() {
     assert(!this.board, 'Already playing.');
@@ -204,19 +385,44 @@ export class RoomHost {
         this.store.load(this.game.record.id).edited === this.game.record.edited,
         'The save changed. Reopen the room.',
       );
+    this.game.since = Date.now();
     this.board = boardOf(this.game);
+    this.updateReports();
   }
   play(peer: string, revision: number, input: Action | number) {
-    assert(this.board && this.game, 'The game has not started.');
+    assert(!this.retired && this.board && this.game, 'The game has not started.');
     assert(this.board.edited === revision, 'The turn changed. Check the table.');
     const player = this.find(peer);
     assert(player >= 0, 'Join the table first.');
     const action = peer === 'host' ? input : move(input as Move);
     if (typeof action === 'number')
       assert(Math.abs(action - this.board.cursor) === 1, 'Invalid undo.');
-    else if (['Check', 'Call', 'All-in', 'Fold', 'Raise', 'Bet'].includes(action.type))
+    else if (['Draw', 'Check', 'Call', 'All-in', 'Fold', 'Raise', 'Bet'].includes(action.type))
       assert(this.board.state.actor === player, 'Wait for your turn.');
+    assert(typeof action === 'number' || action.type !== 'Resolve', 'Use the card review.');
+    if (typeof action !== 'number' && action.type === 'Next')
+      assert(
+        this.game.state.players.every((p, i) => !p.stack || p.away || this.seats[i].peer),
+        'Wait for remaining players or mark them sitting out.',
+      );
+    if (
+      typeof action === 'number' &&
+      action < this.board.cursor &&
+      this.game.record.events[action]?.type === 'Register'
+    ) {
+      assert(
+        !this.seats.at(-1)?.peer,
+        'The late player must disconnect before undoing registration.',
+      );
+    }
     this.game = commit(this.store, this.game, action);
+    const players = this.game.state.players;
+    this.seats = players.map(
+      (p, i) => this.seats[i] ?? { member: { name: p.name, color: p.color } },
+    );
+    this.requests = this.requests.filter((q) => !!players[q.seat]);
+    this.clear();
+    if (this.game.state.result || typeof action === 'number') this.updateReports();
     this.board = boardOf(this.game, typeof action === 'number' ? undefined : action);
   }
 }

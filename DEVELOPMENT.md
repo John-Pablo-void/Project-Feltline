@@ -1,5 +1,23 @@
 # Feltline development log
 
+## 1.5.0 · Offline competition and multiplayer tools
+
+The four groups in [ROADMAP.md](ROADMAP.md) share one Android preview. The event format remains version 1. Optional fields preserve the original Hold’em defaults and legacy ranked awards. Version 1.5 uses a new wire protocol, so every device in a room needs the update.
+
+- **Showdown and replay.** The host accepts a board and per-seat submissions only at showdown. The rules engine enumerates legal combinations, ranks the five cards and resolves each pot against eligible players. The host checks a revision before committing. Only exposed winning combinations and the board enter history. Replays use the current undo cursor. The reader works on a cropped card index, discards temporary photos and always requires confirmation.
+- **Competition.** Timed levels, advisory banks, antes, late entries and chip purchases share the hand engine. The wall clock stays outside replay. Elapsed times that affect the deal and registration are part of the corresponding actions. Stack conservation includes issued chips. The original hand-based schedule remains available.
+- **Profiles and reports.** A device-local link between a profile and a seat keeps personal results separate from the shared record. The original table identifier follows an explicit host transfer. A guest receives only their own report. The host derives aggregate statistics, placements and awards from the active history. JSON imports validate the complete record including undone actions, then create a new table.
+- **Connections.** The host verifies identity, turn and revision. The invite and ephemeral X25519 exchange derive independent keys for each connection. Display connections receive a filtered snapshot and cannot act. Hosts transfer an acknowledged, validated copy between hands using separate staging storage and a check code on both phones. Read the recovery procedure before testing interruptions.
+
+### Verification on 2026-12-14
+
+- TypeScript and ESLint passed. All 42 Node tests, the Android TCP integration test, 25 browser flows and a separate JPEG recognition test passed. The socket test runs the Java transport on loopback with the app protocol and a browser viewer. It checks read-only access and rejects invalid paths and POST requests.
+- Replayed a saved room created by 1.4.0 at commit `07b3fd6`, including a ranked distribution, undo and redo. Full state matched at both cursors. Exercised transfer cancellation, a failed staging write and an interrupted activation. Confirmed the source remains protected after an acknowledged handoff.
+- Reviewed 568×320 and 844×390 layouts plus a 1280×720 spectator. Decoded both rendered invite types independently. The final regression test checks 52 JPEG card corners in each of four fonts. A row threshold had clipped narrow spade tips. The reader now looks for adjacent ink pixels, and all 208 synthetic examples passed. This does not measure accuracy on real decks.
+- Exported Android and iOS Hermes bundles. Metro uses file-based resolution for the `@noble/hashes/crypto.js` subpath. No native iOS build was made. Physical device validation remains in the roadmap.
+- Gradle built the ARM64 release for Android 7.0 and up, version code 6. Verified APK v2 and v3 signatures, ZIP integrity, every non-signature entry against Gradle, the packaged Hermes bundle and 16 KiB alignment of all 30 native libraries. The application ID and signing certificate match 1.4. Certificate SHA-256 is `23bb720607542b3e3c8cd0f313c52660fdaae8eec9bc00bd66cc1e025f2b65bf`.
+- `FELTLINE-1.5-arm64.apk` is 46,257,858 bytes. SHA-256 is `2a85d9a1de427fdfc3d548805ac955dd0cfaf1b6780cb898371737ca65baba24`.
+
 ## 1.4.0 · Local rooms and hand results
 
 The host runs the game engine and commits each action to the local game record before publishing a snapshot. Guests can submit a betting action only for their own seat at the current revision. The host can undo, redo, deal and approve returning seats. The optional room host in the record lets the same game continue on one phone and later reopen with a fresh code. The winner stays on the table with each player's net change until the host starts a hand. Blind badges enlarge during pre-flop.

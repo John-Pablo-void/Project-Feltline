@@ -51,8 +51,12 @@ export function previewPot(s: State, pot: Pot, index: number) {
   if (ranked.length && ranked.length !== ids.length) {
     return { payments: [], issue: 'Rank every selected player or clear all ranks.' };
   }
-  const best = Math.min(...ranked.map((id) => s.categories[id]));
-  const winners = ranked.length ? ranked.filter((id) => s.categories[id] === best) : ids;
+  const value = (id: number) => {
+    const rank = s.categories[id];
+    return s.rules.variant === 'Short Deck' && (rank === 3 || rank === 4) ? 7 - rank : rank;
+  };
+  const best = Math.min(...ranked.map(value));
+  const winners = ranked.length ? ranked.filter((id) => value(id) === best) : ids;
   return { payments: split(pot, winners, s.dealer, s.players.length), issue: '' };
 }
 export function allocation(s: State) {
@@ -72,6 +76,6 @@ export function conserve(s: State) {
     );
     chips += p.stack;
   }
-  assert(chips === s.rules.stack * s.players.length, 'Table chip count changed.');
+  assert(chips === s.rules.stack * s.players.length + (s.extra ?? 0), 'Table chip count changed.');
   return s;
 }

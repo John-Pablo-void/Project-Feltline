@@ -158,9 +158,51 @@ export default function Settings() {
                 </View>
               </Panel>
             )}
+            {cat === 'Players' && (
+              <Toggle
+                label="Achievements and awards"
+                value={p.awards}
+                set={(awards) => update({ awards })}
+              />
+            )}
             {cat === 'Gameplay' && (
               <>
                 <T>Chip and blind defaults apply to new tables only. Preview for four players.</T>
+                <Panel>
+                  <Tag>Quick bets · up to four</Tag>
+                  <View style={wrap}>
+                    {[
+                      '25%',
+                      '33%',
+                      '50%',
+                      '67%',
+                      '75%',
+                      '100%',
+                      '2 BB',
+                      '3 BB',
+                      '4 BB',
+                      '5 BB',
+                    ].map((q) => (
+                      <Button
+                        small
+                        key={q}
+                        label={q}
+                        primary={p.quick.includes(q)}
+                        disabled={!p.quick.includes(q) && p.quick.length >= 4}
+                        on={() =>
+                          update({
+                            quick: p.quick.includes(q)
+                              ? p.quick.filter((x) => x !== q)
+                              : [...p.quick, q],
+                          })
+                        }
+                      />
+                    ))}
+                  </View>
+                  <T size="small">
+                    Pot raises use the pot after calling. BB shortcuts set the total bet.
+                  </T>
+                </Panel>
                 <RulesForm r={r} n={4} set={set} />
               </>
             )}

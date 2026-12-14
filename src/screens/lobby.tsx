@@ -1,3 +1,5 @@
+import { Invite } from './invite';
+import { capacity } from '@/engine/schedule';
 import { useState } from 'react';
 import { View, useWindowDimensions } from 'react-native';
 import { Seating } from '@/components/seating';
@@ -21,6 +23,7 @@ export function Lobby({
   const { t } = useDesign();
   const { width } = useWindowDimensions();
   const compact = width < 720;
+  const [inviting, invite] = useState(false);
   const [picked, pick] = useState(-1);
   const { players, host, me, dealer, connected, rules, savedHand } = info;
   const editable = host === me && !savedHand;
@@ -35,11 +38,12 @@ export function Lobby({
       back={leave}
       tools={
         <>
+          {host === me && <Button small label="Invite" on={() => invite(true)} />}
           <View style={[row, { gap: 5 }]}>
             <Wifi color={t.gold} size={19} />
             <View testID="room-code">
               <T one bold size={compact ? 16 : 21} color={t.gold} style={{ letterSpacing: 1.6 }}>
-                {code}
+                {inviting ? '•••• •••• ••••' : code}
               </T>
             </View>
           </View>
@@ -58,6 +62,9 @@ export function Lobby({
         </>
       }
     >
+      {inviting && (
+        <Invite code={code} display={room.view().display!} close={() => invite(false)} />
+      )}
       <Seating
         seats={order}
         players={players}
@@ -117,7 +124,8 @@ export function Lobby({
           <View style={row}>
             <Users color={t.gold} size={15} />
             <T bold one color={t.gold} size={compact ? 'small' : 'body'}>
-              {connected.filter(Boolean).length} / {savedHand ? players.length : 10} connected
+              {connected.filter(Boolean).length} / {savedHand ? players.length : capacity(rules)}{' '}
+              connected
               {savedHand ? ' · Hand ' + savedHand : ''}
             </T>
           </View>
@@ -125,7 +133,8 @@ export function Lobby({
             {rules.stack} chips · SB {rules.small} · BB {rules.big}
           </T>
           <T one size="micro" color={t.muted}>
-            Min bet {rules.open} · {rules.mode === 'Off' ? 'Fixed blinds' : rules.mode + ' levels'}
+            {rules.variant ?? 'Hold’em'} · Min bet {rules.open} ·{' '}
+            {rules.mode === 'Off' ? 'Fixed blinds' : rules.mode + ' levels'}
           </T>
         </View>
       </Seating>

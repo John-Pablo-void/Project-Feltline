@@ -5,12 +5,16 @@ export type RecordV1 = {
   id: string;
   name: string;
   roomHost?: number;
+  retired?: string;
+  transferPending?: boolean;
+  lineage?: string;
+  clock?: import('../engine/schedule').Clock;
   setup: Setup;
   events: RecordedAction[];
   cursor: number;
   edited: number;
 };
-export type Game = { record: RecordV1; state: State };
+export type Game = { since?: number; record: RecordV1; state: State };
 type Engine = { start: (s: Setup) => State; apply: (s: State, a: Action) => State };
 // In 1.0 ranks were notes. Replaying a paid hand with the newer rule could change
 // stacks, which could invalidate every later event in the same game.

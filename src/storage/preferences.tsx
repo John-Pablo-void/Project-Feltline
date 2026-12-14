@@ -3,10 +3,18 @@ import { View } from 'react-native';
 import { standard } from '@/engine/model';
 import { Visual, visualDefaults, palette, row } from '@/theme';
 import { Overlay, T, Button } from '@/components/ui';
+import { profiles } from './profiles';
 import { device } from './device';
 import { archive } from './archive';
+export const people = profiles(device);
 export const disk = archive(device);
-export const defaults = { ...visualDefaults, ruleset: standard, colors: palette };
+export const defaults = {
+  ...visualDefaults,
+  awards: true,
+  quick: ['50%', '100%', '3 BB'],
+  ruleset: standard,
+  colors: palette,
+};
 export type Preferences = typeof defaults;
 const Settings = createContext<{
   prefs: Preferences;

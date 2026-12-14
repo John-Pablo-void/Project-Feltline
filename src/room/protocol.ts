@@ -1,5 +1,7 @@
 import { xchacha20poly1305 } from '@noble/ciphers/chacha';
 import { bytesToHex, hexToBytes, utf8ToBytes, bytesToUtf8 } from '@noble/ciphers/utils';
+import { x25519 } from '@noble/curves/ed25519';
+import { hkdf } from '@noble/hashes/hkdf';
 import { sha256 } from '@noble/hashes/sha256';
 import { assert } from '../engine/model';
 
@@ -49,9 +51,24 @@ export function parseCode(text: string) {
 
 // Each TCP connection starts with a new random challenge. Ordered delivery permits
 // implied nonces, disjoint in each direction. Replayed frames fail authentication.
-export function channel(code: string, challenge: string, host: boolean) {
-  assert(/^FL1[0-9a-f]{48}$/.test(challenge), 'Incompatible room.');
-  const key = sha256(utf8ToBytes(code + challenge));
+export function hello(entropy: Uint8Array) {
+  const secret = sha256(entropy);
+  const publicKey = 'FL2' + bytesToHex(x25519.getPublicKey(secret));
+  return {
+    publicKey,
+    connect(peer: string, code: string, host: boolean) {
+      assert(
+        /^FL2[0-9a-f]{64}$/.test(peer) && peer !== publicKey,
+        'Use FELTLINE 1.5 on every device.',
+      );
+      const shared = x25519.getSharedSecret(secret, hexToBytes(peer.slice(3)));
+      const transcript = host ? publicKey + peer : peer + publicKey;
+      const key = hkdf(sha256, shared, utf8ToBytes(code), utf8ToBytes(transcript), 32);
+      return channel(key, host);
+    },
+  };
+}
+function channel(key: Uint8Array, host: boolean) {
   let sent = 0,
     received = 0;
   function cipher(server: boolean, index: number) {
@@ -61,6 +78,7 @@ export function channel(code: string, challenge: string, host: boolean) {
     return xchacha20poly1305(key, nonce);
   }
   return {
+    check: bytesToHex(sha256(key)).slice(0, 8).toUpperCase(),
     seal(message: unknown) {
       return bytesToHex(cipher(host, sent++).encrypt(utf8ToBytes(JSON.stringify(message))));
     },
@@ -71,6 +89,4 @@ export function channel(code: string, challenge: string, host: boolean) {
     },
   };
 }
-export function challenge(random: Uint8Array) {
-  return 'FL1' + bytesToHex(random);
-}
+export type Wire = ReturnType<typeof channel>;

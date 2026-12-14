@@ -765,3 +765,200 @@ test('blinds enlarge pre-flop and the winner remains after reopen until an expli
   await press('Next hand');
   await expect(page.getByText('#2 · Pre-flop')).toBeVisible();
 });
+
+test('private card submission, central display, payout, manual fallback and history replay', async ({
+  page: h,
+  context,
+}) => {
+  test.setTimeout(150000);
+  const g = await context.newPage(),
+    tv = await context.newPage();
+  const click = async (p: Page, ...names: string[]) => {
+    await p.bringToFront();
+    for (const n of names) await tap(p)(n);
+  };
+  await click(h, 'Multi-phone', 'Host room');
+  await h.getByLabel('Your name').fill('Rose');
+  await click(h, 'Open room');
+  const code = (await h.getByTestId('room-code').textContent())!;
+  await click(h, 'Invite', 'Display code');
+  const alt = (await h.getByTestId('invite-code').textContent())!;
+  expect(alt).not.toBe(code);
+  await expect(h.getByTestId('room-code')).not.toHaveText(code);
+  await click(h, 'Done');
+  await tv.goto('/');
+  await click(tv, 'Multi-phone', 'Watch');
+  await tv.getByLabel('Display code').fill(alt);
+  await click(tv, 'Connect');
+  await expect(tv.getByText('Waiting for the host')).toBeVisible();
+  await g.goto('/');
+  await click(g, 'Profiles', 'New profile');
+  await g.getByLabel('Profile name').fill('Dylan');
+  await click(g, 'Save profile', 'Back', 'Multi-phone', 'Join room', 'Profile');
+  await g.getByRole('button', { name: /♠\s+Dylan/ }).click();
+  await g.getByLabel('Room code').fill(code);
+  await click(g, 'Connect');
+  await click(h, 'Start game', 'Call 5');
+  await click(g, 'Check');
+  for (let i = 0; i < 3; i++) {
+    await click(g, 'Check');
+    await click(h, 'Check');
+  }
+  await click(
+    h,
+    'Enter cards',
+    'Manual showdown',
+    'Enter cards',
+    'A of spades',
+    'K of spades',
+    'J of spades',
+    '♥ Hearts',
+    '8 of hearts',
+    '♣ Clubs',
+    '2 of clubs',
+    'Confirm board',
+  );
+  await g.setViewportSize({ width: 568, height: 320 });
+  await expect(g.getByText('2♣', { exact: true }).first()).toBeInViewport({ ratio: 1 });
+  await click(g, '♦', '7 of diamonds', '♥', 'Q of hearts', 'Confirm my cards');
+  await click(h, 'Q of spades', '10 of spades', 'Confirm my cards');
+  await expect(h.getByText('Main · Rose · Royal Flush', { exact: true })).toBeVisible();
+  await click(h, 'Review awards', 'Distribute');
+  await expect(g.getByTestId('moment-win')).toContainText('Rose won!');
+  await expect(tv.getByTestId('moment-win')).toContainText('Rose won!');
+  for (const name of ['Winning five', 'Menu', 'Fold', 'Next hand'])
+    await expect(tv.getByRole('button', { name, exact: true })).toHaveCount(0);
+  await click(
+    h,
+    'Winning five',
+    'Done',
+    'Menu',
+    'History',
+    'Replay hand 1',
+    'Next step',
+    'Play',
+    'Pause',
+    'End',
+    'Cards',
+  );
+  await expect(h.getByText('Main · Rose · Royal Flush', { exact: true })).toBeVisible();
+  expect(JSON.stringify(await record(h))).not.toContain('7d');
+  const results = await g.evaluate(() =>
+    Object.keys(localStorage)
+      .filter((k) => k.startsWith('feltline.personal.'))
+      .map((k) => JSON.parse(localStorage[k])),
+  );
+  expect(results).toHaveLength(1);
+  expect(results[0].player).toMatchObject({ name: 'Dylan', net: -10, played: 1 });
+  expect(JSON.stringify(results)).not.toContain('7d');
+});
+test('profile, tournament levels, time bank, presets, late entry, awards and backup import', async ({
+  page,
+}) => {
+  const press = tap(page);
+  await press('Profiles');
+  await press('New profile');
+  await page.getByLabel('Profile name').fill('Nora');
+  await press('Save profile');
+  await press('Back');
+  await roster(page, 2);
+  await page.getByRole('button', { name: 'Profile', exact: true }).first().click();
+  await page.getByRole('button', { name: /♠\s+Nora/ }).click();
+  await press('Next · Seats');
+  await press('Next · Blinds');
+  await press('Tournament');
+  await press('Enable timed levels');
+  await page.getByLabel('Late until level').fill('1');
+  await page.getByLabel('Ante', { exact: true }).first().fill('2');
+  await press('Turn timer');
+  await page.getByLabel('Turn seconds').fill('30');
+  await page.getByLabel('Bank per player · sec').fill('10');
+  await press('Presets');
+  await page.getByLabel('Preset name').fill('Friday');
+  await press('Save preset');
+  await press('Load Friday');
+  await press('Start game');
+  await expect(page.getByText(/Ante 2/)).toBeVisible();
+  await expect(page.getByText(/Bank 0:10/)).toBeVisible();
+  await press('Fold');
+  await press('Seats');
+  await page.getByLabel('Player name', { exact: true }).fill('Miro');
+  await press('Register');
+  await expect(page.getByLabel(/Seat 3 · Miro/)).toBeVisible();
+  await press('Awards');
+  await expect(page.getByText('Biggest Pot', { exact: true })).toBeVisible();
+  await press('Back');
+  await press('Menu');
+  await press('History');
+  const [file] = await Promise.all([page.waitForEvent('download'), press('Backup')]);
+  await press('Back');
+  await press('Menu');
+  await press('Save and exit');
+  await press('Profiles');
+  await expect(page.getByText(/0 wins \/ 1 hand/)).toBeVisible();
+  await press('Back');
+  await press('Saved Games');
+  const [choose] = await Promise.all([page.waitForEvent('filechooser'), press('Import game')]);
+  await choose.setFiles(await file.path());
+  await expect(page.getByText('Home game · copy')).toBeVisible();
+});
+test('five card draw and Omaha have variant-specific actions on compact tables', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 640, height: 340 });
+  const press = tap(page);
+  await roster(page, 2);
+  for (const name of [
+    'Next · Seats',
+    'Next · Blinds',
+    'Five-Card Draw',
+    'Start game',
+    'Call 5',
+    'Check',
+    'Stand pat',
+    '3',
+    'Check',
+    'Check',
+  ])
+    await press(name);
+  await expect(page.getByRole('button', { name: 'Review awards' })).toBeVisible();
+  for (const name of [
+    'Menu',
+    'Save and exit',
+    'New Game',
+    'Next · Seats',
+    'Next · Blinds',
+    'Omaha',
+    'Start game',
+    'Raise',
+  ])
+    await press(name);
+  await expect(page.getByText('Min 20 · Max 30')).toBeVisible();
+});
+test('host handoff asks for matching short codes and reopens from the recipient', async ({
+  page: h,
+  context,
+}) => {
+  const g = await context.newPage();
+  const click = async (p: Page, ...names: string[]) => {
+    await p.bringToFront();
+    for (const n of names) await tap(p)(n);
+  };
+  await click(h, 'Multi-phone', 'Host room');
+  await h.getByLabel('Your name').fill('West');
+  await click(h, 'Open room');
+  const code = (await h.getByTestId('room-code').textContent())!;
+  await g.goto('/');
+  await click(g, 'Multi-phone', 'Join room');
+  await g.getByLabel('Room code').fill(code);
+  await g.getByLabel('Your name').fill('East');
+  await click(g, 'Connect');
+  await click(h, 'Start game', 'Fold', 'Seats', 'Make host');
+  const number = await h.getByText(/^[0-9A-F]{8}$/).textContent();
+  await expect(g.getByText(number!, { exact: true })).toBeVisible();
+  await click(g, 'Codes match · Accept');
+  await click(h, 'Codes match · Send');
+  await click(g, 'Saved Games', 'Reopen room');
+  await expect(g.getByRole('button', { name: 'Resume table' })).toBeDisabled();
+  await expect(g.getByTestId('room-code')).not.toHaveText(code);
+});

@@ -1,4 +1,10 @@
+import { capacity, type Competition } from './schedule';
+import type { Variant, Show } from './cards';
 export type Rules = {
+  variant?: Variant;
+  turnSeconds?: number;
+  bank?: number;
+  tournament?: Competition;
   stack: number;
   small: number;
   big: number;
@@ -37,6 +43,9 @@ export const ranks = [
   ['High Card', 'No combination. Compare highest cards first.'],
 ];
 export type Player = Member & {
+  away?: boolean;
+  addon?: boolean;
+  draw?: number;
   stack: number;
   street: number;
   total: number;
@@ -49,6 +58,8 @@ export type Payment = { id: number; amount: number };
 export type Result = { pots: Payment[][]; won: number[]; delta: number[]; uncontested: boolean };
 export type State = {
   rules: Rules;
+  extra?: number;
+  ante?: number;
   players: Player[];
   seats: number[];
   dealer: number;
@@ -65,6 +76,7 @@ export type State = {
   picks: number[][];
   categories: Record<number, number>;
   result: Result | null;
+  show?: Show;
   refund: Payment | null;
 };
 export type Move =
@@ -74,8 +86,13 @@ export type Action =
   | { type: 'Seat'; id: number; slot: number }
   | { type: 'Pick'; pot: number; id: number }
   | { type: 'Rank'; id: number; rank: number }
+  | { type: 'Resolve'; show: Show }
   | { type: 'Award' }
-  | { type: 'Next' }
+  | { type: 'Next'; elapsed?: number }
+  | { type: 'Draw'; count: number }
+  | { type: 'Break'; id: number; away: boolean }
+  | { type: 'Buy'; id: number; kind: 'rebuy' | 'addon' }
+  | { type: 'Register'; player: Member; elapsed: number }
   | { type: 'Reveal' };
 export function assert(ok: unknown, reason: string): asserts ok {
   if (!ok) throw new Error(reason);
@@ -86,6 +103,41 @@ export function suggestedBets(stack: number) {
   return { small: Math.floor(big / 2), big, open: big };
 }
 export function validRules(r: Rules) {
+  const bounded = (x: number, limit = 1000000) => Number.isSafeInteger(x) && x >= 0 && x <= limit;
+  assert(
+    !r.variant || ['Hold’em', 'Short Deck', 'Omaha', 'Five-Card Draw'].includes(r.variant),
+    'Unknown poker variant.',
+  );
+  assert(
+    bounded(r.turnSeconds ?? 0, 3600) && bounded(r.bank ?? 0, 3600),
+    'Use timers up to 3,600 seconds.',
+  );
+  const t = r.tournament;
+  if (t) {
+    assert(
+      Array.isArray(t.levels) &&
+        t.levels.length > 0 &&
+        t.levels.length <= 24 &&
+        bounded(t.late, t.levels.length) &&
+        bounded(t.rebuy) &&
+        bounded(t.addon),
+      'Check tournament options.',
+    );
+    for (const l of t.levels)
+      assert(
+        bounded(l.small) &&
+          l.small > 0 &&
+          bounded(l.big) &&
+          l.big > l.small &&
+          bounded(l.minutes, 1440) &&
+          l.minutes > 0 &&
+          bounded(l.ante) &&
+          bounded(l.rest, 240),
+        'Check each level, blind and duration.',
+      );
+    assert(t.levels[0].big === r.big && t.levels[0].small === r.small, 'First blinds must match.');
+  }
+
   for (const key of ['stack', 'small', 'big', 'open', 'step', 'percent', 'every'] as const) {
     assert(
       Number.isSafeInteger(r[key]) && r[key] > 0 && r[key] <= 1000000,
@@ -108,15 +160,26 @@ export function validRules(r: Rules) {
 }
 export function validate(s: Setup) {
   validRules(s.rules);
+  assert(Array.isArray(s.players) && Array.isArray(s.seats), 'Invalid seats.');
   const n = s.players.length;
-  assert(n >= 2 && n <= 10, 'Seat 2–10 players.');
+  assert(
+    n >= 2 && n <= capacity(s.rules),
+    'Seat 2–' + capacity(s.rules) + ' players for this variant.',
+  );
   assert(s.players[s.dealer] && Number.isInteger(s.dealer), 'Choose a dealer.');
   assert(
     s.seats.length === n && s.players.every((_, i) => s.seats.includes(i)),
     'Each seat needs one player.',
   );
   assert(
-    s.players.every((p) => p.name.trim() && p.name.length <= 24 && /^#[a-f0-9]{6}$/i.test(p.color)),
+    s.players.every(
+      (p) =>
+        typeof p.name === 'string' &&
+        p.name.trim() &&
+        p.name.length <= 24 &&
+        typeof p.color === 'string' &&
+        /^#[a-f0-9]{6}$/i.test(p.color),
+    ),
     'Enter names and six-digit hex colours.',
   );
   assert(

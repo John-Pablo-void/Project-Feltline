@@ -1,3 +1,5 @@
+import { desktopTransport, viewer } from '../scripts/display';
+import { once } from 'node:events';
 import { test } from 'node:test';
 import { strict as a } from 'node:assert';
 import { execFileSync, spawn } from 'node:child_process';
@@ -129,6 +131,39 @@ test(
       a.equal(rejoin.view().snapshot, undefined);
       host.decide(host.view().requests[0].peer, true);
       await until(() => board(rejoin)?.undone === 1);
+      const wire = desktopTransport();
+      const tv = new Room(
+        { ...wire, start: (_, fn) => wire.start('127.0.0.1', fn) },
+        {
+          load() {
+            throw Error();
+          },
+          save() {
+            throw Error();
+          },
+        },
+      );
+      rooms.push(tv);
+      await tv.start({ join: host.view().display!, watch: true, player: kai });
+      await until(() => !!tv.view().snapshot?.spectator);
+      const { server, path } = viewer(tv);
+      try {
+        await once(server, 'listening');
+        const addr = server.address();
+        a.ok(addr && typeof addr !== 'string' && addr.address === '127.0.0.1');
+        const root = 'http://127.0.0.1:' + addr.port;
+        const body = await (await fetch(root + path)).text();
+        a.match(body, /Łukasz/);
+        a.match(body, /LIVE DISPLAY/);
+        a.ok(
+          !body.includes(code) && !body.includes('button') && !body.includes(host.view().display!),
+        );
+        a.equal((await fetch(root + '/')).status, 404);
+        a.equal((await fetch(root + path, { method: 'POST' })).status, 404);
+      } finally {
+        server.close();
+        tv.stop();
+      }
       const before = frames.length;
       await delay(3350);
       a.ok(frames.length >= before + 4);
@@ -136,7 +171,7 @@ test(
       await until(() => board(g)?.state.stage === 1);
       a.equal(saves.size, 1);
       a.equal(saves.get(board(host)!.id)!.cursor, 3);
-      a.ok(frames.every((line) => /^(FL1)?[0-9a-f]+$/.test(line)));
+      a.ok(frames.every((line) => /^(FL2)?[0-9a-f]+$/.test(line)));
       host.stop();
       await until(() => g.view().closed && rejoin.view().closed);
     } finally {
