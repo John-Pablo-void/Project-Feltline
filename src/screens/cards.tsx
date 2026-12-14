@@ -40,6 +40,8 @@ export function Faces({
             paddingHorizontal: compact ? 1 : 3,
             height: remove ? 40 : compact ? 34 : 39,
             backgroundColor: bright ? '#ffdc90' : '#fff9e9',
+            borderWidth: 1,
+            borderColor: bright ? '#c59028' : '#d5c6a9',
           }}
         >
           <T size={compact ? 14 : 16} color={'hd'.includes(c[1]) ? '#b12335' : '#18232b'} bold>

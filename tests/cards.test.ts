@@ -2,10 +2,17 @@ import { test } from 'node:test';
 import { strict as a } from 'node:assert';
 import { best, cards, compare, evaluate, deck } from '../src/engine/cards';
 import { start, apply } from '../src/engine/game';
-import { standard } from '../src/engine/model';
+import { standard, ranks } from '../src/engine/model';
+import { handExamples } from '../src/components/hand-examples';
 import { RoomHost } from '../src/room/host';
 import { type RecordV1 } from '../src/storage/history';
 import { frames } from '../src/storage/frames';
+test('the ten illustrated hands match the standard poker rankings', () => {
+  a.equal(handExamples.length, ranks.length);
+  handExamples.forEach((example, i) => {
+    a.equal(best([], example, 'Five-Card Draw').rank, i, ranks[i][0]);
+  });
+});
 const c = (s: string) => s.split(' ');
 const hand = (s: string, h: string) => best(c(s), c(h));
 test('exact kickers, wheel, full house with two trips, board ties and duplicate rejection', () => {

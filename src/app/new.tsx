@@ -10,11 +10,11 @@ import {
 import Animated, { FadeInRight } from 'react-native-reanimated';
 import { router, useFocusEffect } from 'expo-router';
 import { ArrowUp, ArrowDown, Minus, Plus, Trash2, ChevronRight, Check } from '@/components/icons';
-import { Button, Page, Panel, T, Tag, Input } from '@/components/ui';
+import { Button, Page, Panel, T, Tag, Input, Overlay } from '@/components/ui';
 import { Colour, RulesForm, ruleError } from '@/components/forms';
-import { Seating } from '@/components/seating';
+import { Seating, SideChoices } from '@/components/seating';
 import { row, grow, wrap, accessible, useDesign, center } from '@/theme';
-import { swap, first, validate } from '@/engine/model';
+import { swap, first, validate, placeSide, clockwise, addSide, removeSide } from '@/engine/model';
 import { start } from '@/engine/game';
 import { ProfilePicker } from '@/screens/profile-picker';
 import { people, disk, useSettings } from '@/storage/preferences';
@@ -39,7 +39,15 @@ export default function NewGame() {
   const n = players.length;
   // Setup is clockwise. Freeze this roster at deal time, then track display swaps separately.
   const seats = players.map((_, i) => i);
-  const setup = { players, seats, rules, dealer };
+  const [sides, setSides] = useState<number[]>();
+  const [moving, movePlayer] = useState(-1);
+  const setup = { players, seats, rules, dealer, sides };
+  function arrange(items: typeof players, edges: number[]) {
+    const next = clockwise(items, edges);
+    list(next.items);
+    setSides(next.sides);
+    button(next.items.indexOf(players[dealer]));
+  }
   let issue = '';
   try {
     validate({ ...setup, rules: p.ruleset });
@@ -49,9 +57,12 @@ export default function NewGame() {
   }
   function remove(i: number) {
     list(players.filter((_, k) => k !== i));
+    setSides(removeSide(n, sides, i));
     button(dealer === i ? 0 : dealer > i ? dealer - 1 : dealer);
   }
-  function rearrange(id: number, slot: number) {
+  function rearrange(id: number, slot: number, side?: number) {
+    movePlayer(-1);
+    if (side !== undefined) return arrange(players, placeSide(n, sides, slot, side));
     list(swap(seats, id, slot).map((i) => players[i]));
   }
   function add() {
@@ -59,7 +70,8 @@ export default function NewGame() {
     for (let i = n + 1; players.some((q) => q.name === player.name); i++)
       player.name = 'Player ' + i;
     player.color = colors.find((color) => !players.some((q) => q.color === color)) ?? colors[n];
-    list([...players, player]);
+    if (sides) arrange([...players, player], addSide(sides));
+    else list([...players, player]);
   }
   function changeStep(next: number) {
     Keyboard.dismiss();
@@ -69,13 +81,14 @@ export default function NewGame() {
   useFocusEffect(
     useCallback(() => {
       const listener = BackHandler.addEventListener('hardwareBackPress', () => {
-        if (picker >= 0) pick(-1);
+        if (moving >= 0) movePlayer(-1);
+        else if (picker >= 0) pick(-1);
         else if (step > 0) changeStep(step - 1);
         else return false;
         return true;
       });
       return () => listener.remove();
-    }, [picker, step]),
+    }, [picker, step, moving]),
   );
   function create() {
     try {
@@ -249,10 +262,17 @@ export default function NewGame() {
             </ScrollView>
           </>
         ) : step === 1 ? (
-          <Seating seats={seats} players={players} open={pick} drop={rearrange} dealer={dealer}>
+          <Seating
+            seats={seats}
+            sides={sides}
+            players={players}
+            open={n < 4 ? movePlayer : pick}
+            drop={rearrange}
+            dealer={dealer}
+          >
             <View style={[center, { width: '46%', gap: 3 }]}>
               <T bold one>
-                Drag to set clockwise order
+                {n < 4 ? 'Drag or tap a player' : 'Drag to set clockwise order'}
               </T>
               <T size="small" one>
                 Dealer · {players[dealer].name}
@@ -290,6 +310,25 @@ export default function NewGame() {
           </ScrollView>
         )}
       </Animated.View>
+      {moving >= 0 && (
+        <Overlay>
+          <T bold size="lead">
+            {players[moving].name}
+          </T>
+          <SideChoices id={moving} seats={seats} sides={sides} drop={rearrange} />
+          <View style={row}>
+            <Button
+              style={grow}
+              label="Change colour"
+              on={() => {
+                pick(moving);
+                movePlayer(-1);
+              }}
+            />
+            <Button primary style={grow} label="Done" on={() => movePlayer(-1)} />
+          </View>
+        </Overlay>
+      )}
       {picker >= 0 && (
         <Colour
           current={players[picker].color}

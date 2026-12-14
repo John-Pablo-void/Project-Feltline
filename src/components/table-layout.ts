@@ -26,9 +26,10 @@ export function geometry({ w, h }: Size, n: number, turning = false) {
 }
 
 // Positive angles are clockwise. Point the bottom of the lettering at the reader.
-export function seatAngle(seats: number[], actor: number) {
+export function seatAngle(seats: number[], actor: number, sides?: number[]) {
   const slot = seats.indexOf(actor);
   if (slot < 0) return 0;
+  if (sides) return [180, -90, 0, 90][sides[slot]];
   const { top, bottom } = bands(seats.length);
   if (slot === top) return -90;
   if (slot === seats.length - 1) return 90;

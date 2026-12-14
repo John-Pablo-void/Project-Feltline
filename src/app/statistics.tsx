@@ -12,10 +12,12 @@ export function Stacks({
   values,
   compact,
   title = 'Stack',
+  unit = 'hand',
 }: {
   values: number[];
   compact: boolean;
   title?: string;
+  unit?: 'hand' | 'game';
 }) {
   const { t } = useDesign();
   const [width, resize] = useState(0);
@@ -37,8 +39,8 @@ export function Stacks({
     <View style={{ gap: 3 }}>
       <View style={row}>
         <T bold size="small" style={grow}>
-          {title} · last {last}{' '}
-          {title === 'Games' ? (last === 1 ? 'game' : 'games') : last === 1 ? 'hand' : 'hands'}
+          {title} · last {last} {unit}
+          {last === 1 ? '' : 's'}
         </T>
         <T bold size="small" color={t.gold}>
           {values[0]} → {values[last]}
@@ -48,7 +50,7 @@ export function Stacks({
         onLayout={(e) => resize(e.nativeEvent.layout.width)}
         style={{ height }}
         accessible
-        accessibilityLabel={'Stack history, ' + values.join(', ')}
+        accessibilityLabel={title + ' history, ' + values.join(', ')}
       >
         {width > 10 && (
           <Svg width={width} height={height}>

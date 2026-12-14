@@ -1,6 +1,6 @@
 import { searchKey } from './search';
 import { stageName } from '../engine/schedule';
-import { ranks, type State, type Action } from '../engine/model';
+import { sideNames, ranks, type State, type Action } from '../engine/model';
 import { tableReport, statsText } from './statistics';
 import type { RecordV1 } from './history';
 export const potName = (i: number) => (i ? 'Side ' + i : 'Main');
@@ -44,7 +44,11 @@ export function describe(s: State, a: Action, next: State) {
     case 'Buy':
       return s.players[a.id].name + ' · ' + a.kind + ' +' + s.rules.tournament![a.kind];
     case 'Seat':
-      return s.players[a.id].name + ' → seat ' + (a.slot + 1);
+      return (
+        s.players[a.id].name +
+        ' → ' +
+        (a.side === undefined ? 'seat ' + (a.slot + 1) : sideNames[a.side])
+      );
     case 'Pick':
       return (
         (next.picks[a.pot].includes(a.id) ? 'Selected ' : 'Removed ') +

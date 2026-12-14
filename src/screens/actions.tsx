@@ -13,6 +13,7 @@ import {
   Coins,
   Zap,
 } from '@/components/icons';
+import { SideChoices, type DropSeat } from '@/components/seating';
 import { drawing } from '@/engine/schedule';
 import { useSettings } from '@/storage/preferences';
 import { Facing } from '@/components/facing';
@@ -279,11 +280,13 @@ export function Details({
   id,
   close,
   stats,
+  moveSeat,
 }: {
   s: State;
   id: number;
   close: () => void;
   stats?: () => void;
+  moveSeat?: DropSeat;
 }) {
   const q = s.players[id],
     { list, excess } = pots(s);
@@ -308,6 +311,7 @@ export function Details({
             <T>
               Turn order {id + 1} · Physical seat {s.seats.indexOf(id) + 1}
             </T>
+            {moveSeat && <SideChoices id={id} seats={s.seats} sides={s.sides} drop={moveSeat} />}
           </>
         ) : (
           <>

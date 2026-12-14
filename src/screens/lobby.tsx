@@ -2,7 +2,7 @@ import { Invite } from './invite';
 import { capacity } from '@/engine/schedule';
 import { useState } from 'react';
 import { View, useWindowDimensions } from 'react-native';
-import { Seating } from '@/components/seating';
+import { Seating, SideChoices, type DropSeat } from '@/components/seating';
 import { Page, T, Overlay, Button, Tag } from '@/components/ui';
 import { Users, Play, Wifi, Crown } from '@/components/icons';
 import { row, grow, center, useDesign } from '@/theme';
@@ -24,13 +24,18 @@ export function Lobby({
   const { width } = useWindowDimensions();
   const compact = width < 720;
   const [inviting, invite] = useState(false);
-  const [picked, pick] = useState(-1);
+  const [selection, pick] = useState<string>();
   const { players, host, me, dealer, connected, rules, savedHand } = info;
   const editable = host === me && !savedHand;
   const order = info.seats;
   const waiting = players.filter((_, i) => info.required[i] && !connected[i]);
   const ready = players.length >= 2 && !waiting.length;
-  const close = () => pick(-1);
+  const picked = players.findIndex((q) => q.name === selection);
+  const close = () => pick(undefined);
+  const arrange: DropSeat = (from, to, side) => {
+    close();
+    room.manage((h) => h.arrange(from, to, side));
+  };
   return (
     <Page
       title={compact ? 'Room' : info.name}
@@ -67,17 +72,11 @@ export function Lobby({
       )}
       <Seating
         seats={order}
+        sides={info.sides}
         players={players}
         dealer={dealer}
-        open={pick}
-        drop={
-          editable
-            ? (from, to) => {
-                close();
-                room.manage((h) => h.arrange(from, to));
-              }
-            : undefined
-        }
+        open={(id) => pick(players[id].name)}
+        drop={editable ? arrange : undefined}
         render={(id, size) => (
           <View
             style={{
@@ -152,7 +151,9 @@ export function Lobby({
               ? 'Saved seats restored · Ready to continue'
               : players.length === 1
                 ? 'Share the code with players on the same Wi-Fi.'
-                : 'Drag to swap seats · Tap a seat to choose the dealer or remove a player'}
+                : players.length < 4
+                  ? 'Drag to any side · Tap a player for seats and dealer options'
+                  : 'Drag to swap seats · Tap a seat to choose the dealer or remove a player'}
       </T>
       {players[picked] && (
         <Overlay>
@@ -162,6 +163,7 @@ export function Lobby({
           <T bold size="lead">
             {players[picked].name}
           </T>
+          {editable && <SideChoices seats={order} sides={info.sides} id={picked} drop={arrange} />}
           {editable && (
             <View style={row}>
               <Button

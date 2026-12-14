@@ -220,3 +220,31 @@ test('registration after a bust moves the exit down and a rebuy cancels that exi
   events.push({ type: 'Buy', id: 0, kind: 'rebuy' });
   a.deepEqual(places(), [0, 0, 0]);
 });
+
+test('late entries fill empty sides, keeping the old seats through backup and replay', () => {
+  const saved = log(
+    [
+      { type: 'Seat', id: 1, slot: 1, side: 3 },
+      { type: 'Fold' },
+      { type: 'Register', player: members[2], elapsed: 500 },
+      { type: 'Register', player: { ...members[2], name: 'Sam' }, elapsed: 700 },
+    ],
+    rules,
+  );
+  saved.setup.sides = [0, 2];
+  const restored = readRecord(JSON.stringify(saved));
+  a.deepEqual(replay(engine, restored, 1).state.sides, [0, 3]);
+  const three = replay(engine, restored, 3).state;
+  a.deepEqual(three.sides, [0, 1, 3]);
+  a.deepEqual(three.seats, [0, 2, 1]);
+  const four = replay(engine, restored).state;
+  a.equal(four.sides, undefined);
+  a.deepEqual(four.seats, [0, 2, 3, 1]);
+  a.deepEqual(
+    four.players.map((p) => p.name),
+    ['Rose', 'Fred', 'Mark', 'Sam'],
+  );
+  saved.cursor = 0;
+  saved.events[0] = { type: 'Seat', id: 1, slot: 1, side: 0 };
+  a.throws(() => readRecord(JSON.stringify(saved)));
+});

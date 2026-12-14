@@ -1,5 +1,21 @@
 # Feltline development log
 
+## 1.6.0 · Menus and seating
+
+- Settings previews the selected theme, table, cards and chips. The Rulebook has a chapter index and ten example hands. Multi-phone uses separate illustrated actions for each role. Profiles pair a player card with lifetime results. Saved Games shows the table layout with the latest seat colours.
+- With two or three players, setup and the lobby accept a drag to any side or a tap on a player followed by a side. The roster follows clockwise order at setup. During play the seat permutation is independent of actor, dealer and stack ownership. Existing saves use the original layout by default. Optional sides in a version 1 record and an optional side in a seat event preserve gaps. Late registration fills a gap and a fourth player restores the four-seat layout.
+- The host publishes the layout through the existing room protocol. The new viewer uses the same side order. Older displays can show their original seat positions. Upgrade all devices for matching layouts.
+
+### Verification on 2026-12-14
+
+- TypeScript, ESLint, 51 Node tests, the Android TCP integration test and all 33 Playwright tests passed. The evaluator checked each five-card illustration. Tests visited all 12 two-player and 24 three-player arrangements. Covered drag and tap placement, rotating labels, swaps, host-only moves, undo, redo, backup validation, late entry, reconnects and the viewing device.
+- Generated 16 sample room saves with the 1.5.1 engine at 9b382af, covering all four variants with two through five players. Imported each at every undo position and compared 232 complete game states and statistics reports with 1.5.1. All matched.
+- Reviewed 568×320 and 844×390 layouts, including larger text and high contrast on the compact display. The screenshot gallery has 14 browser views in each of Casino, Light, Dark and Mirage. Browser rooms use tabs, while the Android app uses Wi-Fi. Physical installation, camera, haptics, device networking and native iOS checks remain on the [roadmap](ROADMAP.md).
+- Exported web and iOS bundles and built the ARM64 release with Gradle. Metro uses file resolution for the @noble/hashes/crypto.js subpath. Matched all 65 applicable app sources to the Android source map, verified the updated Hermes bundle and checked 1,282 non-signature entries against Gradle output, ZIP integrity and all 30 native libraries for 16 KiB alignment. Android version code 8 uses the same package and preview signing certificate as 1.5.1. APK signatures v2 and v3 verified.
+- Certificate SHA-256 is `23bb720607542b3e3c8cd0f313c52660fdaae8eec9bc00bd66cc1e025f2b65bf`.
+- `FELTLINE-1.6-arm64.apk` is 46,302,914 bytes. SHA-256 is `6b7b216fd46cdefcc5254375feb1ff8e1f037e8449171e79f9efa9bf7851d19d`.
+- Checked the bundled desktop viewer with top, bottom and side coordinates and its public display restriction. `FELTLINE-1.6-display.zip` SHA-256 is `8cc31f0b06d8dd2b91909cc262b5512a3f6ecb90b060a03749e61e3f4a233d4d`.
+
 ## 1.5.1 · Hand history, table controls and standings
 
 - **Saved games.** A device-local hint remembers the last game opened for play or hosting. It is separate from the record, skipped on guests and checked against the current save before display. The home button issues a new invite when reopening a room. Search accepts common keyboard substitutions for names and variants.

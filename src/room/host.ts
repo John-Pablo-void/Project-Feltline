@@ -5,6 +5,10 @@ import { engine } from '../engine/game';
 import {
   assert,
   validRules,
+  addSide,
+  removeSide,
+  placeSide,
+  clockwise,
   type Rules,
   type Member,
   type Move,
@@ -37,6 +41,7 @@ export type Snapshot = {
   rules: Rules;
   players: Member[];
   seats: number[];
+  sides?: number[];
   connected: boolean[];
   host: number;
   dealer: number;
@@ -83,6 +88,7 @@ function move(input: Move | { type: 'Draw'; count: number }): Action {
 // Only this phone owns the record. Socket identities never come from guest messages.
 export class RoomHost {
   private seats: Seat[];
+  private sides?: number[];
   private retired = false;
   successor(id: number) {
     const peer = this.seats[id]?.peer;
@@ -274,6 +280,7 @@ export class RoomHost {
         : this.rules,
       players: this.seats.map((q) => q.member),
       seats: s?.seats ?? this.seats.map((_, i) => i),
+      sides: s ? s.sides : this.sides,
       connected: this.seats.map((q) => !!q.peer),
       required: this.seats.map(
         (_, i) =>
@@ -306,6 +313,7 @@ export class RoomHost {
     assert(!this.game, 'Use the same player name as in the saved game.');
     assert(this.seats.length < capacity(this.rules), 'The room is full.');
     this.seats.push({ member: m, peer });
+    if (this.sides) this.position(addSide(this.sides));
     return 'joined';
   }
   approve(peer: string) {
@@ -327,15 +335,28 @@ export class RoomHost {
       'Cannot remove this player.',
     );
     const peer = this.seats[i].peer;
+    this.sides = removeSide(this.seats.length, this.sides, i);
     this.seats.splice(i, 1);
     if (i <= this.dealer) this.dealer = Math.max(0, this.dealer - 1);
     return peer;
   }
-  arrange(from: number, to: number) {
+  private position(sides: number[]) {
+    const old = this.seats;
+    const next = clockwise(old, sides);
+    this.seats = next.items;
+    this.sides = next.sides;
+    this.dealer = this.seats.indexOf(old[this.dealer]);
+    this.requests = this.requests.map((q) => ({ ...q, seat: this.seats.indexOf(old[q.seat]) }));
+  }
+  arrange(from: number, to: number, side?: number) {
     assert(
       !this.game && !this.requests.length && this.seats[from] && this.seats[to],
       'Seats are locked.',
     );
+    if (side !== undefined) {
+      assert(from === to, 'Invalid seat.');
+      return this.position(placeSide(this.seats.length, this.sides, from, side));
+    }
     [this.seats[from], this.seats[to]] = [this.seats[to], this.seats[from]];
   }
   button(id: number) {
@@ -373,6 +394,7 @@ export class RoomHost {
         setup: {
           players: lobby.players,
           seats: lobby.players.map((_, i) => i),
+          sides: lobby.sides,
           dealer: this.dealer,
           rules: this.rules,
         },

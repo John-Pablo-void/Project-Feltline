@@ -6,13 +6,56 @@ import {
   useTapGesture,
   useExclusiveGestures,
 } from 'react-native-gesture-handler';
-import Animated, { useSharedValue, useAnimatedStyle } from 'react-native-reanimated';
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  type SharedValue,
+} from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useDesign, center, row } from '@/theme';
-import type { Member } from '@/engine/model';
-import { T } from './ui';
+import { sideNames, sidesOf, type Member } from '@/engine/model';
+import { T, Button } from './ui';
 import { geometry, type Size } from './table-layout';
 
+export type DropSeat = (id: number, slot: number, side?: number) => void;
+function target(drop: DropSeat, id: number, slot: number, positions: number[], side: number) {
+  const occupied = positions.indexOf(side);
+  if (occupied === -1) drop(id, slot, side);
+  else if (occupied !== slot) drop(id, occupied);
+}
+
+export function SideChoices({
+  id,
+  seats,
+  sides,
+  drop,
+}: {
+  id: number;
+  seats: number[];
+  sides?: number[];
+  drop: DropSeat;
+}) {
+  const positions = sidesOf(seats.length, sides);
+  const slot = seats.indexOf(id);
+  if (!positions || slot < 0) return null;
+  return (
+    <View style={{ gap: 6 }}>
+      <T size="small">Move to a side or swap with its player</T>
+      <View style={[row, { gap: 5, flexWrap: 'wrap' }]}>
+        {sideNames.map((name, i) => (
+          <Button
+            key={name}
+            small
+            label={name}
+            primary={positions[slot] === i}
+            style={{ flexGrow: 1 }}
+            on={() => target(drop, id, slot, positions, i)}
+          />
+        ))}
+      </View>
+    </View>
+  );
+}
 function Token({
   id,
   slot,
@@ -20,6 +63,7 @@ function Token({
   drop,
   open,
   label,
+  dragging,
   children,
 }: {
   id: number;
@@ -28,6 +72,7 @@ function Token({
   drop?: (id: number, to: number) => void;
   open: () => void;
   label: string;
+  dragging: SharedValue<boolean>;
   children: ReactNode;
 }) {
   const { width, height, slots } = layout;
@@ -42,11 +87,15 @@ function Token({
   const pan = usePanGesture({
     enabled: !!drop,
     minDistance: 8,
+    onActivate: () => {
+      dragging.set(true);
+    },
     onUpdate: (e) => {
       dx.set(e.translationX);
       dy.set(e.translationY);
     },
     onDeactivate: (e) => {
+      dragging.set(false);
       if (!e.canceled) scheduleOnRN(finish, e.translationX, e.translationY);
       dx.set(0);
       dy.set(0);
@@ -89,6 +138,7 @@ function Token({
 export type TableSize = Size & { seatHeight: number };
 export function Seating({
   seats,
+  sides,
   players,
   drop,
   open,
@@ -99,8 +149,9 @@ export function Seating({
 }: {
   dealer?: number;
   seats: number[];
+  sides?: number[];
   players: Member[];
-  drop?: (id: number, to: number) => void;
+  drop?: DropSeat;
   open: (id: number) => void;
   render?: (id: number, size: TableSize) => ReactNode;
   children?: ReactNode | ((size: TableSize) => ReactNode);
@@ -108,7 +159,10 @@ export function Seating({
 }) {
   const [size, measure] = useState<Size>({ w: 0, h: 0 });
   const { t, p } = useDesign();
-  const layout = geometry(size, seats.length, p.facePlayer && !!render);
+  const positions = sidesOf(seats.length, sides);
+  const dragging = useSharedValue(false);
+  const targetStyle = useAnimatedStyle(() => ({ opacity: dragging.get() ? 1 : 0 }));
+  const layout = geometry(size, positions ? 4 : seats.length, p.facePlayer && !!render);
   const table = { ...size, seatHeight: layout.height };
   const radius = p.table === 'Studio' ? 22 : Math.round(size.h / 2);
   return (
@@ -158,14 +212,52 @@ export function Seating({
       </View>
       {typeof children === 'function' ? size.w > 0 && children(table) : children}
       {size.w > 0 &&
+        positions &&
+        drop &&
+        layout.slots.map(({ x, y }, side) =>
+          positions.includes(side) ? null : (
+            <Animated.View
+              key={side}
+              pointerEvents="none"
+              testID={'empty-' + sideNames[side]}
+              aria-hidden={!!effect}
+              style={[
+                center,
+                effect ? targetStyle : undefined,
+                {
+                  position: 'absolute',
+                  left: x - layout.width * 0.42,
+                  top: y - 16,
+                  width: layout.width * 0.84,
+                  height: 32,
+                  borderWidth: 1,
+                  borderStyle: 'dashed',
+                  borderColor: t.gold,
+                  borderRadius: t.radius,
+                  backgroundColor: t.surface,
+                },
+              ]}
+            >
+              <T color={t.gold} bold size="small">
+                {sideNames[side]}
+              </T>
+            </Animated.View>
+          ),
+        )}
+      {size.w > 0 &&
         seats.map((id, i) => (
           <Token
             key={id}
             id={id}
             label={'Seat ' + (i + 1) + ' · ' + players[id].name}
-            slot={i}
-            drop={drop}
-            layout={layout}
+            slot={positions?.[i] ?? i}
+            drop={positions && drop ? (id, side) => target(drop, id, i, positions, side) : drop}
+            dragging={dragging}
+            layout={
+              positions && positions[i] % 2 === 0
+                ? { ...layout, width: Math.min(210, size.w * 0.4) }
+                : layout
+            }
             open={() => open(id)}
           >
             {render ? (
@@ -209,7 +301,8 @@ export function Seating({
             )}
           </Token>
         ))}
-      {size.w > 0 && effect?.(size, layout.slots)}
+      {size.w > 0 &&
+        effect?.(size, positions ? positions.map((pos) => layout.slots[pos]) : layout.slots)}
     </View>
   );
 }

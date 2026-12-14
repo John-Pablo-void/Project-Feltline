@@ -81,6 +81,7 @@ function Badge({ s, id, size, angle }: { s: State; id: number; size: TableSize; 
   const color = out && !settled ? t.edge : q.color,
     compact = size.h < 240;
   const d = compact ? (active ? 21 : 17) : active ? 25 : 20;
+  const tight = s.players.length < 4 && size.w < 680;
   const count = Math.min(6, Math.ceil((q.stack * 4) / s.rules.stack));
   const blind = s.result ? '' : id === s.bb ? 'BB' : id === s.sb ? 'SB' : '';
   const preflop = !!blind && s.stage === 0;
@@ -110,7 +111,7 @@ function Badge({ s, id, size, angle }: { s: State; id: number; size: TableSize; 
   const height = size.seatHeight;
   const tilted = angle % 180 !== 0;
   const label = labelWidth(angle, height - 5, 41 * p.font * (p.large ? 1.18 : 1), 88);
-  const condensed = tilted && label < 70;
+  const condensed = (tilted && label < 70) || (tight && preflop);
   return (
     <View
       style={[
@@ -239,31 +240,50 @@ function Badge({ s, id, size, angle }: { s: State; id: number; size: TableSize; 
           )}
         </Facing>
       </View>
-      {!settled && p.stacks && count > 0 && (
-        <View style={{ height: 25, width: 16 }}>
-          {Array.from({ length: count }, (_, i) => (
-            <View key={i} style={{ position: 'absolute', bottom: i * 3 }}>
-              <Chip color={arcade ? color : undefined} />
+      {!settled && (
+        <View style={[center, { flexDirection: tight ? 'column' : 'row', gap: tight ? 2 : 4 }]}>
+          {p.stacks && count > 0 && (
+            <View style={{ height: 25, width: 16 }}>
+              {Array.from({ length: count }, (_, i) => (
+                <View key={i} style={{ position: 'absolute', bottom: i * 3 }}>
+                  <Chip color={arcade ? color : undefined} />
+                </View>
+              ))}
             </View>
-          ))}
-        </View>
-      )}
-      {!settled && p.hands && !out && !q.out && !q.away && (!fold || p.folded) && (
-        <Animated.View
-          key={s.hand}
-          entering={move ? FadeInDown.delay(id * 32).duration(260) : undefined}
-          style={{ flexDirection: 'row', transform: [{ rotate: fold ? '38deg' : '-9deg' }] }}
-        >
-          <Card small muted={fold} />
-          <View style={{ marginLeft: -8, transform: [{ rotate: '15deg' }] }}>
-            <Card small muted={fold} />
-          </View>
-          {holeCount(s.rules.variant) > 2 && (
-            <T bold size="micro">
-              ×{holeCount(s.rules.variant)}
-            </T>
           )}
-        </Animated.View>
+          {p.hands && !out && !q.out && !q.away && (!fold || p.folded) && (
+            <Animated.View
+              key={s.hand}
+              entering={move ? FadeInDown.delay(id * 32).duration(260) : undefined}
+              style={{ flexDirection: 'row', transform: [{ rotate: fold ? '38deg' : '-9deg' }] }}
+            >
+              <Card small muted={fold} />
+              <View style={{ marginLeft: -8, transform: [{ rotate: '15deg' }] }}>
+                <Card small muted={fold} />
+              </View>
+              {holeCount(s.rules.variant) > 2 && (
+                <T
+                  bold
+                  size="micro"
+                  style={
+                    tight
+                      ? {
+                          position: 'absolute',
+                          right: -4,
+                          bottom: -3,
+                          paddingHorizontal: 1,
+                          backgroundColor: t.surface,
+                          borderRadius: 4,
+                        }
+                      : undefined
+                  }
+                >
+                  ×{holeCount(s.rules.variant)}
+                </T>
+              )}
+            </Animated.View>
+          )}
+        </View>
       )}
     </View>
   );
@@ -333,7 +353,7 @@ export function TableBoard({
   s: State;
   known?: string[];
   angle: number;
-  drop?: (id: number, to: number) => void;
+  drop?: (id: number, to: number, side?: number) => void;
   open: (id: number) => void;
   inspect: () => void;
   flight?: Flight;
@@ -344,6 +364,7 @@ export function TableBoard({
   return (
     <Seating
       seats={s.seats}
+      sides={s.sides}
       players={s.players}
       open={open}
       drop={drop}
@@ -390,7 +411,10 @@ function TableCenter({
   const { list, excess } = pots(s);
   const total = handTotal(s);
   const compact = size.h < 240 || size.w < 660;
-  const room = p.facePlayer && s.seats.length === 2 ? size.h * 0.72 : size.h - 2 * size.seatHeight;
+  const room =
+    p.facePlayer && s.seats.length === 2 && !s.sides?.some((side) => side % 2 === 0)
+      ? size.h * 0.72
+      : size.h - 2 * size.seatHeight;
   const turned = angle % 180 !== 0;
   const narrow = p.facePlayer && compact;
   const cardHeight = narrow ? 20 : 30;

@@ -4,6 +4,9 @@ import {
   type Setup,
   type Player,
   swap,
+  placeSide,
+  addSide,
+  clockwise,
   validate,
   assert,
   ranks,
@@ -85,6 +88,7 @@ export function start(c: Setup): State {
   const s: State = {
     rules: { ...c.rules },
     seats: [...c.seats],
+    ...(c.sides && { sides: [...c.sides] }),
     dealer: c.dealer,
     players: c.players.map((p) => ({
       name: p.name,
@@ -179,8 +183,13 @@ export function apply(old: State, a: Action): State {
     picks: old.picks.map((p) => [...p]),
     categories: { ...old.categories },
   };
-  if (a.type === 'Seat') s.seats = swap(s.seats, a.id, a.slot);
-  else if (a.type === 'Next') {
+  if (a.type === 'Seat') {
+    if (a.side === undefined) s.seats = swap(s.seats, a.id, a.slot);
+    else {
+      assert(s.seats[a.slot] === a.id, 'Invalid seat.');
+      s.sides = placeSide(s.players.length, s.sides, a.slot, a.side);
+    }
+  } else if (a.type === 'Next') {
     assert(s.result, 'Complete the current hand first.');
     deal(s, a.elapsed);
   } else if (a.type === 'Break' || a.type === 'Buy' || a.type === 'Register') {
@@ -206,6 +215,11 @@ export function apply(old: State, a: Action): State {
         actedAt: null,
       });
       s.seats = [...s.seats, id];
+      if (s.sides) {
+        const layout = clockwise(s.seats, addSide(s.sides));
+        s.seats = layout.items;
+        s.sides = layout.sides;
+      }
       validate(s);
       s.result = { ...s.result, won: [...s.result.won, 0], delta: [...s.result.delta, 0] };
     } else {

@@ -11,7 +11,8 @@ import {
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useKeepAwake } from 'expo-keep-awake';
 import { Button, Input, Overlay, Page, T, Panel, Tag } from '@/components/ui';
-import { Users, Wifi, LogIn, Palette } from '@/components/icons';
+import { RoomArt, type Role } from '@/components/menu-art';
+import { ChevronRight, Wifi, LogIn, Palette } from '@/components/icons';
 import { Colour, RulesForm, ruleError } from '@/components/forms';
 import { Visual, accessible, useDesign, row, grow, center } from '@/theme';
 import { ProfilePicker } from '@/screens/profile-picker';
@@ -205,7 +206,7 @@ export default function Rooms() {
   const { prefs } = useSettings();
   const { t } = useDesign();
   const { width } = useWindowDimensions();
-  const [mode, choose] = useState<'host' | 'join' | 'watch'>();
+  const [mode, choose] = useState<Role>();
   const [connection, show] = useState(() => reopen(id));
   const room = typeof connection === 'object' ? connection.room : undefined;
   const [profile, link] = useState<string>();
@@ -282,50 +283,14 @@ export default function Rooms() {
     );
   if (!mode)
     return (
-      <Page title="Multi-phone" back={back}>
-        <Panel style={{ gap: 14 }}>
-          <View style={row}>
-            <Wifi size={24} color={t.gold} />
-            <Tag>
-              {Platform.OS === 'web'
-                ? 'Browser preview · same browser tabs'
-                : 'Local Wi-Fi · no internet needed'}
-            </Tag>
-          </View>
-          <T size="small">
-            {Platform.OS === 'web'
-              ? 'Open a second tab in this browser to try a room. Install the app on each phone for Wi-Fi play.'
-              : 'Connect every phone to the same trusted Wi-Fi or hotspot. Keep the host app open while you play.'}
-          </T>
-          <View style={row}>
-            <Button
-              label="Host room"
-              style={grow}
-              primary
-              icon={Users}
-              on={() => {
-                tint(palette[0]);
-                choose('host');
-              }}
-            />
-            <Button
-              label="Join room"
-              style={grow}
-              icon={LogIn}
-              on={() => {
-                tint(palette[1]);
-                choose('join');
-              }}
-            />
-            <Button style={grow} label="Watch" on={() => choose('watch')} />
-          </View>
-          <T size="small" color={t.muted}>
-            The host plays too and keeps the save. Reopen a room or switch to one phone in Saved
-            Games.
-          </T>
-        </Panel>
-        {!!error && <T color={t.danger}>{error}</T>}
-      </Page>
+      <RoomChoices
+        back={back}
+        error={error}
+        pick={(role) => {
+          tint(palette[role === 'host' ? 0 : 1]);
+          choose(role);
+        }}
+      />
     );
   const start = () => {
     const player = { name: watch ? 'Display' : name.trim(), color };
@@ -459,6 +424,114 @@ export default function Rooms() {
         />
       )}
       {picker && <Colour current={color} set={tint} close={() => pick(false)} />}
+    </Page>
+  );
+}
+
+const roles = [
+  ['host', 'Host room', 'Set the rules, take a seat and keep the save.'],
+  ['join', 'Join room', 'Use a player code to take your seat.'],
+  ['watch', 'Watch', 'Use a display code to follow the table.'],
+] as const;
+function RoomChoices({
+  back,
+  pick,
+  error,
+}: {
+  back: () => void;
+  pick: (role: Role) => void;
+  error: string;
+}) {
+  const { t } = useDesign(),
+    { width, height } = useWindowDimensions();
+  const compact = height < 365 || width < 700;
+  const preview = Platform.OS === 'web';
+  return (
+    <Page
+      title="Multi-phone"
+      back={back}
+      scroll={false}
+      tools={
+        <View style={[row, { gap: 5 }]}>
+          <Wifi size={18} color={t.gold} />
+          <Tag>{preview ? 'Browser preview' : 'Local Wi-Fi'}</Tag>
+        </View>
+      }
+    >
+      <ScrollView contentContainerStyle={{ flexGrow: 1, gap: compact ? 6 : 12, paddingBottom: 4 }}>
+        <View style={[row, { alignItems: 'stretch', flexGrow: 1, gap: compact ? 7 : 14 }]}>
+          {roles.map(([role, label, description]) => {
+            const primary = role === 'host';
+            return (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={label}
+                accessibilityHint={description}
+                key={role}
+                onPress={() => pick(role)}
+                style={({ pressed }) => [
+                  {
+                    ...grow,
+                    borderRadius: t.radius,
+                    overflow: 'hidden',
+                    borderWidth: 1,
+                    borderColor: primary ? t.gold : t.edge,
+                    backgroundColor: t.surface,
+                    opacity: pressed ? 0.78 : 1,
+                    boxShadow: t.shadow,
+                  },
+                ]}
+              >
+                <View
+                  style={{
+                    height: Math.min(
+                      244,
+                      Math.max(72, Math.round(height * (compact ? 0.3 : 0.34))),
+                    ),
+                    marginTop: compact ? 10 : 16,
+                  }}
+                >
+                  <RoomArt role={role} />
+                </View>
+                <View
+                  style={{
+                    flexGrow: 1,
+                    justifyContent: 'center',
+                    paddingHorizontal: compact ? 7 : 16,
+                    paddingVertical: compact ? 5 : 12,
+                  }}
+                >
+                  <T color={t.muted} size={compact ? 12 : 15} style={{ textAlign: 'center' }}>
+                    {description}
+                  </T>
+                </View>
+                <View
+                  style={[
+                    row,
+                    center,
+                    {
+                      paddingHorizontal: 6,
+                      minHeight: compact ? 39 : 48,
+                      backgroundColor: primary ? t.gold : t.button,
+                    },
+                  ]}
+                >
+                  <T bold size={compact ? 'body' : 'lead'} color={primary ? t.dark : t.ink}>
+                    {label}
+                  </T>
+                  <ChevronRight size={17} color={primary ? t.dark : t.gold} />
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+        {!!error && <T color={t.danger}>{error}</T>}
+        <T color={t.muted} size="small" style={{ textAlign: 'center' }}>
+          {preview
+            ? 'Try a room in two tabs. For Wi-Fi play, install the app on each phone.'
+            : 'Use the same trusted Wi-Fi or hotspot on every phone. Keep the host app open.'}
+        </T>
+      </ScrollView>
     </Page>
   );
 }

@@ -1,6 +1,6 @@
 import { bytesToHex } from '@noble/ciphers/utils';
 import { Handoff, type Transfer } from './handoff';
-import { assert, type Action, type Member, validate } from '../engine/model';
+import { assert, type Action, type Member, validate, validateSides } from '../engine/model';
 import { conserve } from '../engine/pots';
 import type { Store } from '../storage/play';
 import {
@@ -47,7 +47,14 @@ function checkSnapshot(s: Snapshot) {
       s.players.length <= 10,
     'Invalid room.',
   );
+  assert(
+    Array.isArray(s.seats) &&
+      s.seats.length === s.players.length &&
+      s.players.every((_, i) => s.seats.includes(i)),
+    'Invalid seat order.',
+  );
   s.players.forEach(member);
+  validateSides(s.players.length, s.sides);
   if (s.board) {
     const b = s.board.state;
     const validID = (value: string) =>
@@ -73,7 +80,13 @@ function checkSnapshot(s: Snapshot) {
         'Invalid player results.',
       );
     }
-    validate({ rules: b.rules, players: b.players, dealer: b.dealer, seats: b.seats });
+    validate({
+      rules: b.rules,
+      players: b.players,
+      dealer: b.dealer,
+      seats: b.seats,
+      sides: b.sides,
+    });
     assert(
       b.players.length === s.players.length &&
         b.stage >= 0 &&

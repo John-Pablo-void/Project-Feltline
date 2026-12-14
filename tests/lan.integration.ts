@@ -107,12 +107,14 @@ test(
       await until(() => g.view().snapshot?.players.length === 3);
       host.manage((h) => {
         h.arrange(0, 1);
+        h.arrange(2, 2, 2);
         h.start();
       });
       await until(() => !!board(q) && !!board(g));
       a.equal(host.view().snapshot?.me, 1);
       a.equal(g.view().snapshot?.me, 0);
       a.equal(q.view().snapshot?.players[2].name, 'Łukasz');
+      a.deepEqual(board(q)?.state.sides, [0, 1, 2]);
       a.throws(() => q.act({ type: 'Call' }, board(q)!.edited), /Wait for your turn/);
       g.act({ type: 'Call' }, board(g)!.edited);
       await until(() => board(host)?.state.actor === 1);
@@ -153,7 +155,7 @@ test(
         a.ok(addr && typeof addr !== 'string' && addr.address === '127.0.0.1');
         const root = 'http://127.0.0.1:' + addr.port;
         const body = await (await fetch(root + path)).text();
-        a.match(body, /Łukasz/);
+        a.match(body, /top:89%"><strong>Łukasz/);
         a.match(body, /LIVE DISPLAY/);
         a.ok(
           !body.includes(code) && !body.includes('button') && !body.includes(host.view().display!),

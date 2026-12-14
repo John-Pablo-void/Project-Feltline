@@ -1,10 +1,24 @@
 import { useState } from 'react';
-import { FlatList, ScrollView, View, useWindowDimensions } from 'react-native';
+import { FlatList, ScrollView, Pressable, View, useWindowDimensions } from 'react-native';
 import { useLocalSearchParams, router } from 'expo-router';
 import { ranks } from '@/engine/model';
-import { Page, Panel, T, Input, Button } from '@/components/ui';
-import { BookOpen, Users, Coins, Layers, Crown, Spade } from '@/components/icons';
-import { grow, row, wrap, useDesign } from '@/theme';
+import { Page, T, Tag } from '@/components/ui';
+import { RoyalFan } from '@/components/menu-art';
+import { SearchBox } from '@/components/search';
+import { handExamples } from '@/components/hand-examples';
+import { Faces } from '@/screens/cards';
+import { searchKey } from '@/storage/search';
+import {
+  ChevronRight,
+  BookOpen,
+  Users,
+  Coins,
+  Layers,
+  Crown,
+  Spade,
+  LayoutGrid,
+} from '@/components/icons';
+import { grow, row, center, useDesign } from '@/theme';
 
 const topics = [
   ['basics', 'Getting started', Users],
@@ -12,11 +26,12 @@ const topics = [
   ['betting', 'Betting', Coins],
   ['pots', 'Pots & ties', Spade],
   ['hands', 'Hand rankings', Crown],
-  ['variants', 'Poker variants', Spade],
+  ['variants', 'Poker variants', LayoutGrid],
   ['terms', 'Glossary', BookOpen],
 ] as const;
 type Topic = (typeof topics)[number][0];
-const rules: [Topic, string, string, string][] = [
+type Article = [Topic, string, string, string, string[]?];
+const rules: Article[] = [
   [
     'variants',
     'Pot-limit Omaha',
@@ -37,6 +52,18 @@ const rules: [Topic, string, string, string][] = [
   ],
   [
     'basics',
+    'Texas Hold’em basics',
+    'Each player receives two private hole cards. Combine them with five shared cards to make the best five-card hand. You can play both, one or neither hole card. Win the pot by having the best hand at showdown or by getting every opponent to fold. Use real cards. Feltline only tracks fictional chips.',
+    'deck goal board community',
+  ],
+  [
+    'basics',
+    'Button and blinds',
+    'The dealer button D sets the order. The next two live players in logical order post the small blind (SB) and big blind (BB) before the deal. A short stack posts what it has. With automatic rotation the button moves after each hand. Heads-up, the button posts SB and acts first before the flop, last afterwards. With two or three players, drag a player to any side or tap their name to choose a side. In setup, seat numbers set clockwise turn order. Moving a marker during play keeps that order.',
+    'dealer heads up positions rotation',
+  ],
+  [
+    'basics',
     'Automatic showdown',
     'In a room, the host taps Enter cards and confirms the board. Each live seat submits its own cards. Verify the winning five before distributing. Switching to manual clears drafts. One phone uses manual showdown.',
     'multiplayer',
@@ -46,18 +73,6 @@ const rules: [Topic, string, string, string][] = [
     'Tournament and clocks',
     'Antes post before blinds. Changes to blinds and breaks apply between hands. Sit out, register or buy chips using Seats after a hand. A time bank counts down after turn time expires. The host resolves timeouts. Pause and save to suspend the clock.',
     'rebuy add-on',
-  ],
-  [
-    'basics',
-    'Texas Hold’em basics',
-    'Each player receives two private hole cards. Combine them with five shared cards to make the best five-card hand. You can play both, one or neither hole card. Win the pot by having the best hand at showdown or by getting every opponent to fold. Use real cards. Feltline only tracks fictional chips.',
-    'deck goal board community',
-  ],
-  [
-    'basics',
-    'Button and blinds',
-    'The dealer button D sets the order. The next two live players in logical order post the small blind (SB) and big blind (BB) before the deal. A short stack posts what it has. With automatic rotation the button moves after each hand. Heads-up, the button posts SB and acts first before the flop, last afterwards. In setup, numbered seats set clockwise turn order. During play you can move a marker without changing that order.',
-    'dealer heads up positions rotation',
   ],
   [
     'streets',
@@ -104,15 +119,28 @@ const rules: [Topic, string, string, string][] = [
   [
     'hands',
     'Comparing hands',
-    'Strongest to weakest. Compare the combination ranks first (trips before the pair in a full house, higher pair first for two pair), then kickers. An ace can be high or low in a straight but cannot wrap around. A royal flush is the highest straight flush.',
+    'Read from strongest to weakest. Compare the best five cards only. In Short Deck, a flush beats a full house.',
     'strength order',
   ],
-  ...ranks.map(([name, text], i): [Topic, string, string, string] => [
+  ...ranks.map(([name, text], i): Article => [
     'hands',
     i + 1 + '. ' + name,
     text,
     'rankings poker hands',
+    handExamples[i],
   ]),
+  [
+    'hands',
+    'Breaking ties',
+    'Compare the ranks that make up the hand, then any kickers from high to low. For a full house, compare the three of a kind before the pair. For two pair, compare the higher pair first, then the lower pair, then the kicker. If all five ranks match, split the pot. Suits never break a tie.',
+    'tiebreakers split',
+  ],
+  [
+    'hands',
+    'Aces in straights',
+    'An ace can be high or low. A–2–3–4–5 is a five-high straight. A straight cannot wrap around, so Q–K–A–2–3 does not count. A royal flush is the highest straight flush.',
+    'wheel ace high',
+  ],
   [
     'terms',
     'Board and hole cards',
@@ -144,72 +172,178 @@ const rules: [Topic, string, string, string][] = [
     'flop turn river',
   ],
 ];
-const index = rules.map(([section, title, text, keys]) => ({
+const index = rules.map(([section, title, text, keys, example]) => ({
   section,
   title,
   text,
-  search: [title, text, keys].join(' ').toLowerCase().replaceAll('-', ' '),
+  example,
+  search: searchKey([title, text, keys].join(' ')),
 }));
+const chapters = topics.filter(([key]) => key !== 'hands');
+function show(section: Topic) {
+  router.push({ pathname: '/rulebook', params: { section } });
+}
 export default function Rulebook() {
   const { section } = useLocalSearchParams<{ section?: string }>();
-  const current = topics.find(([key]) => key === section);
+  const current = topics.find(([id]) => id === section);
   const { t, p } = useDesign();
   const { width, height } = useWindowDimensions();
+  const compact = width < 715 || height < 365;
   const [query, set] = useState('');
-  const words = query.trim().toLowerCase().replaceAll('-', ' ').split(/\s+/);
+  const key = searchKey(query);
+  const words = key.split(/\s+/);
   const results = index.filter(
     (v) => (!current || current[0] === v.section) && words.every((word) => v.search.includes(word)),
   );
   return (
-    <Page title={current?.[1] ?? 'Rulebook'} scroll={false}>
-      <Input
-        label="Search rules and rankings"
-        max={80}
-        value={query}
-        set={set}
-        placeholder={current ? 'Search this category' : 'Try side pots, all-in or kicker'}
-      />
-      {!query.trim() && !current ? (
-        <ScrollView
-          contentContainerStyle={[wrap, { justifyContent: 'center', gap: 12, paddingVertical: 4 }]}
-        >
-          {topics.map(([key, title, Icon]) => (
-            <Button
-              key={key}
-              big
-              label={title}
-              icon={Icon}
+    <Page
+      title={current?.[1] ?? 'Rulebook'}
+      scroll={false}
+      tools={
+        <View style={{ width: compact ? '43%' : '40%', maxWidth: 425 }}>
+          <SearchBox label="Search rules and rankings" value={query} set={set} />
+        </View>
+      }
+    >
+      {!key && !current ? (
+        <View style={[row, grow, { alignItems: 'stretch', gap: compact ? 12 : 26 }]}>
+          <Pressable
+            onPress={() => show('hands')}
+            accessibilityRole="button"
+            accessibilityLabel="Hand rankings"
+            accessibilityHint="See the ten hands with examples"
+            style={({ pressed }) => ({
+              width: compact ? '41%' : '42%',
+              backgroundColor: pressed ? t.button : t.surface,
+              borderWidth: 1,
+              borderColor: t.edge,
+              borderRadius: t.radius,
+              padding: 7,
+              paddingLeft: 14,
+              boxShadow: t.shadow,
+            })}
+          >
+            <View
               style={{
-                width: width < 715 ? '47%' : '31%',
-                minHeight: Math.max(58, Math.min(96, (height - 180) / 2)),
+                position: 'absolute',
+                top: 0,
+                bottom: 0,
+                left: 8,
+                borderLeftWidth: 1,
+                borderColor: t.edge,
               }}
-              on={() => router.push({ pathname: '/rulebook', params: { section: key } })}
             />
-          ))}
-        </ScrollView>
+            <View
+              style={[
+                center,
+                grow,
+                {
+                  padding: compact ? 7 : 12,
+                  gap: compact ? 6 : 9,
+                  borderColor: t.gold,
+                  borderWidth: 1,
+                  borderRadius: Math.min(t.radius, 10),
+                },
+              ]}
+            >
+              <Tag>Quick guide</Tag>
+              <View style={{ ...grow, width: '95%', maxHeight: 230 }}>
+                <RoyalFan />
+              </View>
+              <T title bold color={t.gold} size={compact ? 18 : 25} style={{ textAlign: 'center' }}>
+                Hand rankings
+              </T>
+              <View style={[row, center, { gap: 3 }]}>
+                <T size="small" color={t.muted}>
+                  10 examples
+                </T>
+                <ChevronRight size={16} color={t.gold} />
+              </View>
+            </View>
+          </Pressable>
+          <ScrollView style={grow} contentContainerStyle={{ flexGrow: 1 }}>
+            {chapters.map(([id, label, Icon], i) => (
+              <Pressable
+                key={id}
+                onPress={() => show(id)}
+                accessibilityRole="button"
+                accessibilityLabel={label}
+                style={({ pressed }) => [
+                  row,
+                  {
+                    flexGrow: 1,
+                    minHeight: compact ? 40 : 48,
+                    gap: compact ? 8 : 14,
+                    paddingHorizontal: compact ? 3 : 12,
+                    borderBottomWidth: 1,
+                    borderColor: t.edge,
+                    backgroundColor: pressed ? t.button : 'transparent',
+                  },
+                ]}
+              >
+                <T title color={t.gold} size={compact ? 17 : 21}>
+                  0{i + 1}
+                </T>
+                <T bold size={compact ? 'body' : 'lead'} style={{ flexShrink: 1 }}>
+                  {label}
+                </T>
+                <View
+                  style={{
+                    ...grow,
+                    borderBottomColor: t.edge,
+                    borderBottomWidth: 1,
+                    borderStyle: 'dotted',
+                  }}
+                />
+                <Icon color={t.gold} size={compact ? 17 : 20} />
+              </Pressable>
+            ))}
+          </ScrollView>
+        </View>
       ) : (
         <FlatList
-          style={grow}
+          key={section}
+          style={{ ...grow, backgroundColor: t.surface, borderRadius: t.radius }}
           keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{ paddingHorizontal: compact ? 12 : 20, paddingBottom: 16 }}
           data={results}
           keyExtractor={(v) => v.title}
-          ListEmptyComponent={<T>No matches. Try a shorter term.</T>}
+          ListEmptyComponent={
+            <T style={{ paddingVertical: 16 }}>No matches. Try a shorter term.</T>
+          }
           renderItem={({ item }) => (
-            <Panel style={{ marginBottom: 8, gap: 6 }}>
-              <View style={row}>
-                <T size="lead" color={t.gold} bold>
+            <View
+              style={[
+                row,
+                {
+                  gap: compact ? 12 : 24,
+                  paddingVertical: compact ? 10 : 14,
+                  borderBottomColor: t.edge,
+                  borderBottomWidth: 1,
+                },
+              ]}
+            >
+              <View style={{ ...grow, gap: 4 }}>
+                {!current && <Tag>{topics.find(([id]) => id === item.section)?.[1]}</Tag>}
+                <T size={compact ? 'body' : 'lead'} color={t.gold} bold>
                   {item.title}
                 </T>
+                <T
+                  size={compact ? 'small' : 'body'}
+                  style={{
+                    lineHeight: Math.round((compact ? 19 : 22) * p.font * (p.large ? 1.18 : 1)),
+                    maxWidth: 840,
+                  }}
+                >
+                  {item.text}
+                </T>
               </View>
-              <T
-                style={{
-                  lineHeight: Math.round(23 * p.font * (p.large ? 1.18 : 1)),
-                  maxWidth: 820,
-                }}
-              >
-                {item.text}
-              </T>
-            </Panel>
+              {item.example && (
+                <View>
+                  <Faces list={item.example} />
+                </View>
+              )}
+            </View>
           )}
         />
       )}

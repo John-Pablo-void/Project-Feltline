@@ -5,6 +5,7 @@ import { createInterface } from 'node:readline/promises';
 import { Room } from '../src/room/room';
 import { parseCode, type Transport } from '../src/room/protocol';
 import { type Snapshot } from '../src/room/host';
+import { sidesOf } from '../src/engine/model';
 import { handTotal } from '../src/engine/pots';
 import { stageName, schedule, clockText } from '../src/engine/schedule';
 import { status } from '../src/engine/game';
@@ -61,9 +62,10 @@ export function screen(s?: Snapshot) {
           b.clock.ms + Math.max(0, Date.now() - (b.since ?? Date.now())),
         )
       : undefined;
+  const positions = sidesOf(state.players.length, state.sides);
   const seats = state.seats.map((id, i) => {
     const p = state.players[id],
-      angle = (2 * Math.PI * i) / state.players.length;
+      angle = positions ? (Math.PI * positions[i]) / 2 : (2 * Math.PI * i) / state.players.length;
     const delta = state.result?.delta[id];
     const role = [
       id === state.dealer ? 'D' : '',

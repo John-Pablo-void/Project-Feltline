@@ -1,6 +1,6 @@
 # FELTLINE development roadmap
 
-**Current milestone · Android 1.5.1 preview, version code 7.** This update keeps the 1.5.0 room protocol and version 1 game records. The next milestone is testing the preview on physical devices. See [DEVELOPMENT.md](DEVELOPMENT.md) for the verification log and [README.md](README.md) for the user guide.
+**Current milestone · Android 1.6.0 preview, version code 8.** This update keeps the 1.5.0 room protocol and version 1 game records. The next milestone is testing the preview on physical devices. See [DEVELOPMENT.md](DEVELOPMENT.md) for the verification log and [README.md](README.md) for the user guide.
 
 ## Architecture and order
 
@@ -40,9 +40,18 @@
 - [x] Make the clock open the schedule. Display the break countdown and link blocked deals to seat management.
 - [x] Add minimum and pot-limit keypad shortcuts, individual card removal, timed private card previews and compact landscape layouts.
 
+## Release 1.6.0 · Menus, theme previews and seating
+
+- [x] Let two or three players use any table side. Support drag and tap controls, clockwise setup, fixed turn order during play, host control, replay, reconnection, player-facing text and the desktop display.
+- [x] Add an interactive theme preview and compact category list to Settings.
+- [x] Give the Rulebook a searchable index and illustrated hand guide. Validate every five-card example with the evaluator.
+- [x] Explain host, player and spectator roles with separate illustrated choices. Keep access and room state unchanged.
+- [x] Show player cards and lifetime results together. Show seat colours, date and variant on saved tables.
+- [x] Include Casino, Dark, Light and Mirage when sharing screenshots. Check large text and compact layouts.
+
 ## Verification and release policy
 
-Run focused tests during each slice, then typecheck, lint, engine/storage tests, Android TCP integration and the browser suite. Check narrow landscape, large display, both colour themes, reduced motion and labelled controls. Test old saves and malformed or unauthorized messages. Build signed Android milestones with the original package and signing certificate, increasing version codes. Compare the packaged bundle and signature against Gradle output, publish source and APK on GitHub and verify the fetched checksum. Track physical-device gaps separately from simulated results.
+Run focused tests during each slice, then typecheck, lint, engine/storage tests, Android TCP integration and the browser suite. Check narrow landscape, large display, all four colour themes, reduced motion and labelled controls. Test old saves and malformed or unauthorized messages. Build signed Android milestones with the original package and signing certificate, increasing version codes. Compare the packaged bundle and signature against Gradle output, publish source and APK on GitHub and verify the fetched checksum. Track physical-device gaps separately from simulated results.
 
 ## Decisions for 1.5
 
@@ -53,7 +62,8 @@ Run focused tests during each slice, then typecheck, lint, engine/storage tests,
 
 ## Next milestone · physical device validation
 
-- [ ] Install over populated 1.4 and 1.5.0 Android previews and verify the actual OS update, offline launch, OS file picker, restore, sharing and large system fonts.
+- [ ] Install over populated 1.4, 1.5.0 and 1.5.1 Android previews and verify the actual OS update, offline launch, OS file picker, restore, sharing and large system fonts.
+- [ ] Check top and bottom placement on a real phone with rotation enabled, then verify the same seats after the host reopens a saved room.
 - [ ] Test two or more Android phones and a spectator over Wi-Fi and a hotspot. Cover device sleep, reconnection, haptics, screen rotation, transfer interruption and host process loss.
 - [ ] Check the camera permission prompt, denial, cancellation and repeated scanning on real phones. Measure incorrect suggestions and rejected scans separately across physical decks, lighting, tilt and glare. Keep explicit human confirmation.
 - [ ] Verify a native iOS build, camera and LAN permissions on Apple hardware. Linux validation covers the iOS JavaScript bundle.
@@ -64,3 +74,4 @@ Run focused tests during each slice, then typecheck, lint, engine/storage tests,
 - 2026-12-13 · Integrated groups A–D. Verified a room created with the 1.4 engine, including a ranked manual award, undo, resume and redo. Built and signed an Android candidate. Fixed interrupted transfer recovery, a short all-in ante refund, Omaha remaining-stack text and compact card spacing.
 - 2026-12-14 · Resumed release checks. Independent JPEG samples exposed a spade/club error. Preserved narrow suit tips, added a regression test for 208 rendered card corners and reran the signing and compatibility checks. Keep the hardware checks above open.
 - 2026-12-14 · Polished table navigation, hand review, tournament controls and card entry for 1.5.1. Compared four 1.5.0 room saves at all 50 undo positions and verified the complete state for each. Physical device checks remain open.
+- 2026-12-14 · Reworked Settings, Rulebook, room selection, profiles and saved games for 1.6. Added illustrated examples and four-theme previews. Tested all 36 physical layouts for two and three players, including moving the active seat. Kept existing record and protocol versions. Older clients use their default geometry.

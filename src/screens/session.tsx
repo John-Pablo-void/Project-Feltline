@@ -195,6 +195,10 @@ export function Session({
     else if (ns.level > old.level) announce({ kind: 'blinds' });
     else if (item.type === 'Next') announce({ kind: 'deal' });
   }, [r, room, p.haptics, p.sound, sound, move]);
+  const moveSeat =
+    guest || s.result
+      ? undefined
+      : (id: number, slot: number, side?: number) => perform({ type: 'Seat', id, slot, side });
   const undo = () => perform(r.cursor - 1),
     redo = () => perform(r.cursor + 1);
   const close = () => show(null);
@@ -209,7 +213,7 @@ export function Session({
   const review = !guest && !s.result && s.stage === 4;
   const champion = !!s.result && s.players.filter((q) => q.stack).length === 1;
   const who = s.players[s.actor];
-  const angle = !room && p.facePlayer && who ? seatAngle(s.seats, s.actor) : undefined;
+  const angle = !room && p.facePlayer && who ? seatAngle(s.seats, s.actor, s.sides) : undefined;
   return (
     <Surface style={{ padding: 8, gap: 5 }}>
       <View style={row}>
@@ -261,7 +265,7 @@ export function Session({
             momentKey={r.edited}
             inspect={() => show(-1)}
             open={show}
-            drop={guest || s.result ? undefined : (id, slot) => perform({ type: 'Seat', id, slot })}
+            drop={moveSeat}
           />
           {s.result && !guest ? (
             <View style={row}>
@@ -338,6 +342,7 @@ export function Session({
         <Details
           s={s}
           id={panel}
+          moveSeat={moveSeat}
           close={close}
           stats={
             guest

@@ -1,14 +1,26 @@
 # Project Feltline
 
-**[Download FELTLINE 1.5.1 for Android (APK, 44 MiB)](https://github.com/John-Pablo-void/Project-Feltline/raw/refs/heads/android-apk/FELTLINE-1.5.1-arm64.apk)** · [Release notes and checksum](https://github.com/John-Pablo-void/Project-Feltline/releases/tag/v1.5.1-preview)
+**[Download FELTLINE 1.6 for Android (APK, 44 MiB)](https://github.com/John-Pablo-void/Project-Feltline/raw/refs/heads/android-apk/FELTLINE-1.6-arm64.apk)** · [Release notes and checksum](https://github.com/John-Pablo-void/Project-Feltline/releases/tag/v1.6.0-preview)
 
-This preview requires Android 7.0 or later on a 64-bit ARM phone. If the download does not start, [open the APK file page](https://github.com/John-Pablo-void/Project-Feltline/blob/android-apk/FELTLINE-1.5.1-arm64.apk) and select **Download raw file**.
+This preview requires Android 7.0 or later on a 64-bit ARM phone. If the download does not start, [open the APK file page](https://github.com/John-Pablo-void/Project-Feltline/blob/android-apk/FELTLINE-1.6-arm64.apk) and select **Download raw file**.
 
-FELTLINE is an offline, landscape table manager for physical poker games with fictional chips. Install the update over the previous preview to keep local games. Use version 1.5.x on each device in a room. See the [roadmap](ROADMAP.md) and [verification log](DEVELOPMENT.md).
+FELTLINE is an offline, landscape table manager for physical poker games with fictional chips. Install the update over the previous preview to keep local games. The 1.6 preview uses the same room protocol as 1.5.x. Update every device to 1.6 to see the same seat positions. See the [roadmap](ROADMAP.md) and [verification log](DEVELOPMENT.md).
+
+## Explore the menus
+
+[Download the four-theme screenshot gallery](https://github.com/John-Pablo-void/Project-Feltline/raw/refs/heads/android-apk/FELTLINE-1.6-screens.zip). Extract the archive and open `FELTLINE/index.html` to compare 14 screens in all four themes.
+
+- Choose **Casino**, **Dark**, **Light** or **Mirage** directly in **Settings**. The sample table shows your current felt, card backs and chips. Open **Appearance** for more options.
+- Open the illustrated cover in **Rulebook** to see all ten hand categories with example cards. Search on the contents page to look through all chapters, or open a chapter to narrow the search.
+- Choose **Host room**, **Join room** or **Watch** under **Multi-phone**. Spectators use a separate display code.
+- **Profiles** shows the selected player’s chip, lifetime results, net chip chart and recent games. Tap the player names to switch profiles.
+- **Saved Games** includes a miniature table with each player’s colour in seat order. The pencil renames a table. The bin opens a deletion confirmation.
+
+![Casino Settings, Light Rulebook, Mirage room choices and a Dark player profile in the browser preview](docs/menus-1.6.png)
 
 ## Find a table or hand
 
-- After you play or host a game in 1.5.1, the home screen shows **Continue** or **Reopen last room** with the table name and hand. A reopened room issues a fresh code. A deleted, finished or transferred game has no shortcut.
+- After you play or host a game, the home screen shows **Continue** or **Reopen last room** with the table name and hand. A reopened room issues a fresh code. A deleted, finished or transferred game has no shortcut.
 - With two or more saves, tap the search icon in **Saved Games** to find a table, player or variant. You can type `holdem` for Hold’em, `five card` for Five-Card Draw or `tournament` for timed games.
 - **History** lists the newest hand first. Search for a hand number such as `#12`, enter a winner’s name or filter for **Showdowns** and **Splits**. Select a hand for the action on each street. **Pot & stack breakdown** shows the payouts, returns and stacks at settlement, before later entries or chip purchases. Recorded winning cards appear here too.
 
@@ -52,7 +64,7 @@ The host device needs all live hands in memory to compare them. Use a host you t
 
 Use **Invite → Display code** for spectators. Keep the player invite private. Up to eight viewers can choose **Multi-phone → Watch** and scan or enter the display code. Viewers occupy no seats and have no access to submitted cards, winning cards, player reports or game controls.
 
-For a computer, download the **[desktop display ZIP](https://github.com/John-Pablo-void/Project-Feltline/raw/refs/heads/android-apk/FELTLINE-1.5-display.zip)**. Extract it and run `node feltline-display.cjs` in that folder with Node.js 22 or 24. From a source checkout after `npm ci`, use `npm run display`. Enter the display code at the prompt and open the printed address on that computer. The helper connects to the phone over the encrypted LAN protocol. Only a read-only page is served on the computer’s loopback interface. Press Ctrl+C to stop.
+For a computer, download the **[desktop display ZIP](https://github.com/John-Pablo-void/Project-Feltline/raw/refs/heads/android-apk/FELTLINE-1.6-display.zip)**. Extract it and run `node feltline-display.cjs` in that folder with Node.js 22 or 24. From a source checkout after `npm ci`, use `npm run display`. Enter the display code at the prompt and open the printed address on that computer. The helper connects to the phone over the encrypted LAN protocol. Only a read-only page is served on the computer’s loopback interface. Press Ctrl+C to stop.
 
 ### Move a room to another phone
 
@@ -66,6 +78,14 @@ If a transfer was interrupted, first check Saved Games on the recipient. Use **R
 - Set rebuy chips for eliminated players, a one-time add-on amount per live seat and the last level for late entry. Zero disables each option. Between hands the host uses **Seats** to buy chips, register someone, sit players out or bring them back. A new room player joins by the registered name. Sitting out skips dealing and forced posts. Two active stacks are required to deal. **Return players** or **Check offline seats** opens the seat list when the next hand is blocked.
 - **Turn timer** sets a per-turn countdown and a bank in seconds for each player. Extra elapsed time consumes the bank. Time expiry is advisory so the app never folds a physical hand on its own. Undoing a bet does not rewind the clock.
 - **Settings → Gameplay → Quick bets** selects up to four shortcuts. A percentage uses the pot after calling. A BB shortcut sets the total wager. Use **Min** to fill the minimum legal bet or raise. When the pot limit prevents an all-in, use **Max** to fill the largest legal raise. Check the total, then tap **Confirm**.
+
+## Choose sides on small tables
+
+With **two or three players**, each person can sit at the top, right, bottom or left. In **New Game → Seats**, drag a player to a dashed target or tap the player and choose a side. For a face-to-face game, put one player at **Top** and the other at **Bottom**. Choosing an occupied position swaps the players.
+
+Seat numbers set the clockwise order at setup. During a hand, drag a marker or tap a player and select a side in the details panel. The display moves immediately and the betting order stays the same. In rooms only the host can arrange seats. The game remembers the positions across hands, saves and reconnections.
+
+![Choosing a side, arranging seats and playing two- and three-player tables in the four themes](docs/seating-1.6.png)
 
 ## Table display
 
@@ -94,7 +114,7 @@ Open **Table menu → Statistics** to see players in order of net chips. Tap a n
 ## Use at the table
 
 1. Choose **New Game**. **Players** starts with two seats. Use **Add player** for up to ten. Name the table and players, then tap a numbered circle to choose a colour. Names must be unique.
-2. In **Seats**, drag one player onto another to set clockwise play order. The dealer and first player are shown on the table. You can also use the arrow controls in **Players**.
+2. In **Seats**, drag players into clockwise play order. At a small table, tap a player to [choose a side](#choose-sides-on-small-tables). The dealer and first player are shown on the table. You can also use the arrow controls in **Players**.
 3. In **Blinds**, enter starting chips. The app fills the big blind at about 1% of the starting stack, rounded to the nearest whole chip with a minimum of 2. The small blind is half the big blind rounded down. The minimum opening bet equals the big blind. Edit any of the three or tap **Use suggested** to restore them. Choose rotation, progression and the dealer or first pre-flop player. Changing one position updates the other.
 4. Choose **Start game**. Post the displayed blinds physically. Tap a player to check their ledger and tap the pot for contributions and entitlements. Once the hand starts, dragging seats only changes the display. The hand title opens the vertical table menu even when the menu icon is hidden.
 5. Only available moves appear. **Raise to** enters the complete street wager. **Raise by** enters the increment over the current price. The keypad shows the total and remaining balance. Use **All-in** for a short stack. Play advances immediately after an accepted action. To review a move before committing it, turn on **Settings → Players → Confirm betting actions**. Reveal real cards as the stage changes. When further betting is impossible, use the reveal buttons to run out the board.
@@ -157,7 +177,7 @@ Run init once to link the project. The preview profile explicitly requests an in
 
 ### Install on your phone
 
-The supplied **FELTLINE-1.5.1-arm64.apk** is a locally built release preview for 64-bit ARM phones with Android 7.0 (API 24) or later. It uses the same package and preview signing certificate as previews 1.0–1.5.0, with Android version code 7. Install over your previous preview to keep local games. See DEVELOPMENT.md for the exact file and certificate digests. The signing key is separate from the source archive. A later EAS release with a different signature will require removing this preview first, which can erase game data. For long-running tables, use a build signed with a key that you control and can reuse.
+The supplied **FELTLINE-1.6-arm64.apk** is a locally built release preview for 64-bit ARM phones with Android 7.0 (API 24) or later. It uses the same package and preview signing certificate as previews 1.0–1.5.1, with Android version code 8. Install over your previous preview to keep local games. See DEVELOPMENT.md for the exact file and certificate digests. The signing key is separate from the source archive. A later EAS release with a different signature will require removing this preview first, which can erase game data. For long-running tables, use a build signed with a key that you control and can reuse.
 
 1. Use the download link above on your phone, or copy the APK to Downloads. Verify that you trust its source and signature.
 2. Open it from Files. If Android asks, grant that particular app permission to install unknown apps. Tap **Install**, then revoke the temporary permission.
@@ -207,7 +227,7 @@ npx eas-cli@latest build --platform ios --profile production --wait
 
 ## Source map and rules
 
-- **src/engine/model.ts** defines typed actions, validation, blind levels and the seating permutation. Setup stores the roster in the chosen clockwise order. Player indices remain stable through live display swaps and elimination. Turns and payouts use these indices.
+- **src/engine/model.ts** defines typed actions, validation, blind levels and the seating permutation. An optional list of sides assigns each occupied slot to an edge on small tables. Setup stores the roster in the chosen clockwise order. Player indices remain stable through live display swaps and elimination. Turns and payouts use these indices.
 - **src/engine/game.ts** starts hands and applies deterministic transitions. It copies mutable state before changing it. The moving button skips eliminated seats. On entry into heads-up the next live player after the prior BB takes the BB. In heads-up the dealer posts SB and acts first pre-flop. With rotation off, the button stays unless its holder goes out.
 - **src/engine/betting.ts** owns move legality, raise quotes, posting and reopening. The pre-flop bring-in is the BB even if the BB is short, except when only one stack can respond. The post-flop opening minimum is the larger of the configured opening and current BB. Short raises preserve the last full increment. An already acting player, including a checker, must face at least that much cumulative increase to raise again. When every opponent is all-in, the last live stack may match or fold if chips are owed. No further raises are possible.
 - **src/engine/pots.ts** slices contributions at distinct levels. Folded chips stay, adjacent slices with the same eligible players merge, and a single contributor's unmatched amount is returned when betting closes. The preview and final award share one category comparison per pot. Odd chips go to tied winners in logical order beginning immediately after the button, independently per pot. Every transition checks the sum of stacks plus outstanding chips. After distribution, contributions are retained for reporting only.

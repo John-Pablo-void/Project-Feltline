@@ -27,7 +27,13 @@ export const standard: Rules = {
   every: 10,
 };
 export type Member = { name: string; color: string };
-export type Setup = { rules: Rules; players: Member[]; seats: number[]; dealer: number };
+export type Setup = {
+  rules: Rules;
+  players: Member[];
+  seats: number[];
+  sides?: number[];
+  dealer: number;
+};
 export const streets = ['Pre-flop', 'Flop', 'Turn', 'River', 'Showdown'] as const;
 export const board = [0, 3, 4, 5, 5];
 export const ranks = [
@@ -62,6 +68,7 @@ export type State = {
   ante?: number;
   players: Player[];
   seats: number[];
+  sides?: number[];
   dealer: number;
   sb: number;
   bb: number;
@@ -83,7 +90,7 @@ export type Move =
   { type: 'Fold' | 'Check' | 'Call' | 'All-in' } | { type: 'Bet' | 'Raise'; to: number };
 export type Action =
   | Move
-  | { type: 'Seat'; id: number; slot: number }
+  | { type: 'Seat'; id: number; slot: number; side?: number }
   | { type: 'Pick'; pot: number; id: number }
   | { type: 'Rank'; id: number; rank: number }
   | { type: 'Resolve'; show: Show }
@@ -166,6 +173,7 @@ export function validate(s: Setup) {
     n >= 2 && n <= capacity(s.rules),
     'Seat 2–' + capacity(s.rules) + ' players for this variant.',
   );
+  validateSides(n, s.sides);
   assert(s.players[s.dealer] && Number.isInteger(s.dealer), 'Choose a dealer.');
   assert(
     s.seats.length === n && s.players.every((_, i) => s.seats.includes(i)),
@@ -186,6 +194,52 @@ export function validate(s: Setup) {
     new Set(s.players.map((p) => p.name.trim().toLowerCase())).size === n,
     'Give each player a different name.',
   );
+}
+// Seat numbers stay dense for the betting engine. Small tables can leave
+// gaps around the physical table, numbered clockwise starting at the top.
+export const sideNames = ['Top', 'Right', 'Bottom', 'Left'] as const;
+export function sidesOf(n: number, sides?: number[]) {
+  return sides ?? (n === 2 ? [1, 3] : n === 3 ? [0, 1, 3] : undefined);
+}
+export function validateSides(n: number, sides?: number[]) {
+  if (sides === undefined) return;
+  assert(
+    (n === 2 || n === 3) &&
+      Array.isArray(sides) &&
+      sides.length === n &&
+      new Set(sides).size === n &&
+      sides.every((v) => Number.isInteger(v) && v >= 0 && v < 4),
+    'Invalid table sides.',
+  );
+}
+export function placeSide(n: number, sides: number[] | undefined, slot: number, side: number) {
+  const before = sidesOf(n, sides);
+  assert(
+    before && Number.isInteger(slot) && before[slot] !== undefined && !before.includes(side),
+    'Choose an empty side.',
+  );
+  const next = before.slice();
+  next[slot] = side;
+  validateSides(n, next);
+  return next;
+}
+// At setup the roster itself defines clockwise betting order. Once a game
+// begins only visual seats move, so a player never inherits someone else's turn.
+export function clockwise<T>(items: T[], sides: number[]) {
+  const order = items.map((_, i) => i).sort((a, b) => sides[a] - sides[b]);
+  return {
+    items: order.map((i) => items[i]),
+    sides: items.length === 4 ? undefined : order.map((i) => sides[i]),
+  };
+}
+export function removeSide(n: number, sides: number[] | undefined, slot: number) {
+  if (n < 3 || n > 4) return undefined;
+  const before = n === 4 ? [0, 1, 2, 3] : sidesOf(n, sides);
+  return before?.filter((_, i) => i !== slot);
+}
+export function addSide(sides: number[]) {
+  const free = sideNames.findIndex((_, i) => !sides.includes(i));
+  return [...sides, free];
 }
 export function swap(seats: number[], id: number, slot: number) {
   const a = seats.indexOf(id),

@@ -153,3 +153,26 @@ test('a failed host save leaves the remote turn and the previous record intact',
   a.deepEqual(board(), before);
   a.equal(store.load().cursor, 1);
 });
+
+test('host positions survive lobby changes, saves, reconnects and undo', () => {
+  const { h, store, board } = fixture();
+  h.join('g', guest);
+  h.arrange(0, 0, 0);
+  h.arrange(1, 1, 2);
+  a.deepEqual(h.snapshot('g')!.sides, [0, 2]);
+  h.join('x', { ...guest, name: 'Jo' });
+  a.deepEqual(h.snapshot()!.sides, [0, 1, 2]);
+  a.equal(h.snapshot('g')!.me, 2);
+  h.remove(1);
+  h.start();
+  a.deepEqual(board().state.sides, [0, 2]);
+  a.deepEqual(store.load().setup.sides, [0, 2]);
+  const change = { type: 'Seat' as const, id: 0, slot: 0, side: 3 };
+  a.throws(() => h.play('g', board().edited, change));
+  h.play('host', board().edited, change);
+  a.deepEqual(h.snapshot('g')!.board!.state.sides, [3, 2]);
+  const loaded = new RoomHost({ saved: store.load() }, store);
+  a.deepEqual(loaded.snapshot()!.sides, [3, 2]);
+  h.play('host', board().edited, 0);
+  a.deepEqual(board().state.sides, [0, 2]);
+});
