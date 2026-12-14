@@ -39,6 +39,7 @@ export function Central({ room, leave }: { room: Snapshot; leave: () => void }) 
           >
             <TableBoard
               s={s}
+              known={room.community}
               open={() => {}}
               inspect={() => {}}
               angle={0}

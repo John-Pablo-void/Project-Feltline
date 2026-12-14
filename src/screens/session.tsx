@@ -1,5 +1,5 @@
 import { Timer, Changes, NextDeal, ScheduleDetails } from './competition';
-import { stageName } from '@/engine/schedule';
+import { isDraw, stageName } from '@/engine/schedule';
 import { people, disk } from '@/storage/preferences';
 import { tableReport } from '@/storage/statistics';
 import { CardTable, Winners } from './cards';
@@ -54,6 +54,7 @@ export function Session({
   const { t, p, move } = useDesign();
   const s = r.state;
   const [auto, choose] = useState<number>(),
+    [boardHand, openBoard] = useState<number>(),
     [dialog, modal] = useState<'winners' | 'invite' | 'adjust' | 'schedule'>();
   const guest = !!room && room.me !== room.host;
   const multiplayer = !!room;
@@ -211,6 +212,11 @@ export function Session({
   const missing =
     room?.players.filter((_, i) => room.required[i] && !room.connected[i]).length ?? 0;
   const review = !guest && !s.result && s.stage === 4;
+  const liveBoard = room && !guest && !s.result && !isDraw(s) && s.stage > 0 && s.stage < 4;
+  const editingBoard = boardHand === s.hand && !!room && !guest && !s.result && s.stage > 0;
+  useEffect(() => {
+    if (boardHand !== undefined && !editingBoard) openBoard(undefined);
+  }, [boardHand, editingBoard]);
   const champion = !!s.result && s.players.filter((q) => q.stack).length === 1;
   const who = s.players[s.actor];
   const angle = !room && p.facePlayer && who ? seatAngle(s.seats, s.actor, s.sides) : undefined;
@@ -239,25 +245,40 @@ export function Session({
           Lv {s.level}　 SB {s.small}　 BB {s.big}
         </T>
         {display && <Button small label="Invite" on={() => modal('invite')} />}
-        {room && review && !room.entry && auto !== r.edited && (
+        {liveBoard && !editingBoard && <Button small label="Board" on={() => openBoard(s.hand)} />}
+        {room && review && !room.entry && !editingBoard && auto !== r.edited && (
           <Button small primary label="Enter cards" on={() => choose(r.edited)} />
         )}
         {s.show && <Button small label="Winning five" on={() => modal('winners')} />}
         {!guest && history}
       </View>
       {!!r.clock && <Timer b={r} open={() => modal('schedule')} />}
-      {room && cards && !s.result && s.stage === 4 && (room.entry || auto === r.edited) ? (
+      {room &&
+      cards &&
+      !s.result &&
+      (editingBoard || (s.stage === 4 && (room.entry || auto === r.edited))) ? (
         <CardTable
-          key={r.edited + '-' + room.entry?.generation}
+          key={
+            editingBoard && !room.entry
+              ? 'street-' + s.hand
+              : r.edited + '-' + room.entry?.generation
+          }
           room={room}
-          send={(cmd) => cards(cmd, r.edited)}
-          cancel={() => choose(undefined)}
+          send={(cmd) => {
+            cards(cmd, r.edited);
+            if (cmd.kind === 'street' || cmd.kind === 'board') openBoard(undefined);
+          }}
+          cancel={() => {
+            choose(undefined);
+            openBoard(undefined);
+          }}
         />
       ) : review ? (
         <Showdown s={s} act={perform} />
       ) : (
         <>
           <TableBoard
+            known={room?.community}
             angle={angle ?? 0}
             s={s}
             flight={flight}

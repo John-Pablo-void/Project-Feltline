@@ -1,17 +1,19 @@
 import { useState, useRef, useEffect } from 'react';
 import { View, ScrollView, useWindowDimensions } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
+import { readRow, rowFrame } from '@/engine/card-row';
 import { frame, recognize, type ScanMode } from '@/engine/recognize';
 import { Button, Overlay, T, Tag } from '@/components/ui';
 import { center, row, grow, useDesign } from '@/theme';
 import { parseCode } from '@/room/protocol';
 import { cardPhoto, PhotoError } from './card-photo';
 
-function Example({ mode, h }: { mode: ScanMode; h: number }) {
+function Example({ mode, h, index = 0 }: { mode: ScanMode; h: number; index?: number }) {
   const { t } = useDesign();
   const whole = mode === 'whole';
-  const size = whole ? h * 0.115 : h * 0.33;
-  const ink = '#192a31';
+  const size = whole ? Math.max(10, h * 0.115) : h * 0.33;
+  const symbol = '♠♥♣♦♠'[index];
+  const ink = index % 2 ? '#ad2839' : '#192a31';
   return (
     <View
       style={[
@@ -29,7 +31,7 @@ function Example({ mode, h }: { mode: ScanMode; h: number }) {
     >
       {whole && (
         <T color={ink} size={h * 0.24}>
-          ♠
+          {symbol}
         </T>
       )}
       {[false, true].map((flip) =>
@@ -48,10 +50,10 @@ function Example({ mode, h }: { mode: ScanMode; h: number }) {
             ]}
           >
             <T bold color={ink} style={{ fontSize: size, lineHeight: Math.ceil(size * 1.25) }}>
-              A
+              {'AK837'[index]}
             </T>
             <T color={ink} style={{ fontSize: size * 0.9, lineHeight: Math.ceil(size * 1.04) }}>
-              ♠
+              {symbol}
             </T>
           </View>
         ),
@@ -64,12 +66,20 @@ export function Scanner({
   qr,
   mode = 'corner',
   changeMode,
+  batch,
   close,
   select,
 }: {
   qr?: 'P' | 'W';
   mode?: ScanMode;
   changeMode?: (mode: ScanMode) => void;
+  batch?: {
+    count: number;
+    options: number[];
+    board: boolean;
+    set: (n: number) => void;
+    review: (list: string[]) => void;
+  };
   close: () => void;
   select: (value: string) => void;
 }) {
@@ -90,11 +100,29 @@ export function Scanner({
   }, []);
   const camera = live && permission?.granted;
   const h = Math.max(100, Math.min(295, height - 66, width * 0.41));
-  const box = frame[mode];
+  const count = batch?.count ?? 1;
+  const many = count > 1;
+  const box = many ? rowFrame(count) : frame[mode];
+  const w = many ? Math.min(h * box.aspect, width * 0.49, 430) : h;
+  const cameraHeight = many ? w / box.aspect : h;
+  const frameH = cameraHeight * box.scale;
+  const frameW = frameH * box.aspect;
   const whole = mode === 'whole';
-  const guide = whole
-    ? 'Fit a single card in the frame. Both opposite corners must match.'
-    : 'Fill the frame with one upright corner. Include the rank and suit.';
+  const compact = width < 720;
+  const showGuide = many && h - cameraHeight >= 94;
+  const title = qr
+    ? 'Scan invite'
+    : many
+      ? (batch?.board ? ['', '', '', 'Flop', 'Turn', 'River'][count] : 'Your hand') +
+        ' · ' +
+        count +
+        ' cards'
+      : 'Card reader · Beta';
+  const guide = many
+    ? 'Line up ' + count + ' cards left to right. Show both corners.'
+    : whole
+      ? 'Fit a single card in the frame. Both opposite corners must match.'
+      : 'Fill the frame with one upright corner. Include the rank and suit.';
   async function read(fromCamera: boolean) {
     if (busy) return;
     wait(true);
@@ -104,10 +132,11 @@ export function Scanner({
         ? await cam.current?.takePictureAsync({ quality: 0.93, shutterSound: false })
         : undefined;
       if (fromCamera && !photo) throw Error();
-      const image = await cardPhoto(mode, photo);
+      const image = await cardPhoto(mode, photo, count);
       if (!image || !active.current) return;
       try {
-        select(recognize(image, mode));
+        if (many && batch) batch.review(readRow(image, count));
+        else select(recognize(image, mode));
       } catch (e) {
         fail(e instanceof Error ? e.message : 'Try a clearer photo.');
       }
@@ -118,7 +147,7 @@ export function Scanner({
             ? e.message
             : fromCamera
               ? 'Camera unavailable. Try again or choose a photo.'
-              : 'Choose a clear JPEG or PNG of one card or corner, under 16 MB.',
+              : 'Choose a clear JPEG or PNG under 16 MB.',
         );
     } finally {
       if (active.current) wait(false);
@@ -135,12 +164,12 @@ export function Scanner({
   }
 
   return (
-    <Overlay style={{ padding: 10, maxWidth: 680 }}>
+    <Overlay style={{ padding: 10, maxWidth: batch?.options.length ? 840 : 680 }}>
       <View style={[row, { gap: 12 }]}>
         {(camera || !qr) && (
           <View
             style={{
-              width: h,
+              width: w,
               height: h,
               ...center,
               backgroundColor: t.felt,
@@ -148,46 +177,74 @@ export function Scanner({
               borderRadius: t.radius,
             }}
           >
-            {camera ? (
-              <CameraView
-                ref={cam}
-                facing="back"
-                style={{ width: h, height: h }}
-                onCameraReady={() => enable(true)}
-                onMountError={() => {
-                  fail('Camera unavailable. Try again or use manual entry.');
-                  enable(false);
-                  setLive(false);
-                }}
-                barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
-                onBarcodeScanned={
-                  qr
-                    ? ({ data }) => {
-                        try {
-                          if (!data.startsWith('FL' + qr)) throw Error();
-                          select(parseCode(data.slice(3)).code);
-                        } catch {
-                          fail('Use the matching FELTLINE invite code.');
-                        }
-                      }
-                    : undefined
-                }
-              />
-            ) : (
-              <Example mode={mode} h={h * box.scale * 0.91} />
+            {showGuide && (
+              <>
+                <View style={{ position: 'absolute', top: 12 }}>
+                  <Tag>{title}</Tag>
+                </View>
+                <View style={{ position: 'absolute', bottom: 8, left: 7, right: 7 }}>
+                  <T size="small" style={{ textAlign: 'center' }}>
+                    {guide}
+                  </T>
+                </View>
+              </>
             )}
+            {camera ? (
+              <View style={{ width: w, height: cameraHeight, overflow: 'hidden' }}>
+                <CameraView
+                  ref={cam}
+                  facing="back"
+                  style={grow}
+                  onCameraReady={() => enable(true)}
+                  onMountError={() => {
+                    fail('Camera unavailable. Try again or use manual entry.');
+                    enable(false);
+                    setLive(false);
+                  }}
+                  barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+                  onBarcodeScanned={
+                    qr
+                      ? ({ data }) => {
+                          try {
+                            if (!data.startsWith('FL' + qr)) throw Error();
+                            select(parseCode(data.slice(3)).code);
+                          } catch {
+                            fail('Use the matching FELTLINE invite code.');
+                          }
+                        }
+                      : undefined
+                  }
+                />
+              </View>
+            ) : null}
             {!qr && (
               <View
                 pointerEvents="none"
-                style={{
-                  position: 'absolute',
-                  height: h * box.scale,
-                  width: h * box.scale * box.aspect,
-                  borderColor: '#ffd677',
-                  borderWidth: 2,
-                  borderRadius: 6,
-                }}
-              />
+                style={[
+                  row,
+                  { position: 'absolute', height: frameH, width: frameW, gap: many ? 3 : 0 },
+                ]}
+              >
+                {Array.from({ length: count }, (_, i) => (
+                  <View
+                    key={i}
+                    style={[
+                      grow,
+                      center,
+                      {
+                        height: '100%',
+                        borderColor: camera ? '#ffd677' : t.gold,
+                        borderWidth: many ? 1.5 : 2,
+                        borderRadius: 6,
+                      },
+                    ]}
+                  >
+                    {!camera && (
+                      <Example mode={many ? 'whole' : mode} h={frameH * 0.89} index={i} />
+                    )}
+                  </View>
+                ))}
+              </View>
             )}
           </View>
         )}
@@ -196,26 +253,69 @@ export function Scanner({
             contentContainerStyle={{ gap: h < 260 ? 4 : 7 }}
             keyboardShouldPersistTaps="handled"
           >
-            <Tag>{qr ? 'Scan invite' : 'Card reader · Beta'}</Tag>
+            {!showGuide && <Tag>{title}</Tag>}
             {!qr && (
               <View style={[row, { gap: 6 }]}>
                 {(['corner', 'whole'] as const).map((key) => (
                   <Button
                     small
                     key={key}
-                    style={grow}
-                    label={key === 'corner' ? 'Corner' : 'Whole card'}
-                    primary={mode === key}
+                    style={{ ...grow, paddingHorizontal: 2 }}
+                    accessibilityLabel={key === 'corner' ? 'Corner' : 'Whole card'}
+                    label={
+                      key === 'corner'
+                        ? 'Corner'
+                        : compact && batch?.options.length
+                          ? 'Whole'
+                          : 'Whole card'
+                    }
+                    primary={!many && mode === key}
                     disabled={busy}
                     on={() => {
                       fail('');
+                      batch?.set(1);
                       changeMode?.(key);
+                    }}
+                  />
+                ))}
+                {!!batch?.options.length && (
+                  <Button
+                    small
+                    primary={many}
+                    disabled={busy}
+                    style={{ ...grow, paddingHorizontal: 2 }}
+                    label={batch.options.length === 1 ? batch.options[0] + ' cards' : 'Row'}
+                    on={() => {
+                      fail('');
+                      batch.set(batch.options[0]);
+                    }}
+                  />
+                )}
+              </View>
+            )}
+            {many && batch && batch.options.length > 1 && (
+              <View style={[row, { gap: 5 }]}>
+                {batch.options.map((n) => (
+                  <Button
+                    key={n}
+                    small
+                    primary={count === n}
+                    disabled={busy}
+                    label={
+                      batch.board ? ['Flop · 3', 'Turn · 4', 'River · 5'][n - 3] : n + ' cards'
+                    }
+                    style={{ ...grow, paddingHorizontal: 2 }}
+                    on={() => {
+                      fail('');
+                      batch.set(n);
                     }}
                   />
                 ))}
               </View>
             )}
-            <T size="small">{qr ? 'Point at the QR code on the host’s screen.' : guide}</T>
+            {!showGuide && (
+              <T size="small">{qr ? 'Point at the QR code on the host’s screen.' : guide}</T>
+            )}
             {!!error && (
               <T size="small" color={t.danger}>
                 {error}
@@ -226,7 +326,7 @@ export function Scanner({
                 <Button
                   small
                   primary
-                  label={busy ? 'Reading…' : 'Read card'}
+                  label={busy ? 'Reading…' : many ? 'Read ' + count + ' cards' : 'Read card'}
                   disabled={busy || !ready}
                   on={() => void read(true)}
                 />

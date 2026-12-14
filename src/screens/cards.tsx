@@ -6,7 +6,8 @@ import { AppState, View, Pressable, ScrollView, useWindowDimensions } from 'reac
 import { Button, Tag, T, Panel, Overlay } from '@/components/ui';
 import { row, grow, useDesign, center } from '@/theme';
 import { deck, suits, holeCount, communityCount, type Show } from '@/engine/cards';
-import { ranks } from '@/engine/model';
+import { scanAdditions } from '@/engine/card-row';
+import { board as boardSize, streets, ranks } from '@/engine/model';
 import { pots, split } from '@/engine/pots';
 import { potName } from '@/storage/journal';
 import type { Snapshot, CardCommand } from '@/room/host';
@@ -88,9 +89,10 @@ export function CardTable({
   const host = room.me === room.host;
   const [mode, changeMode] = useState<ScanMode>('corner'),
     [scan, camera] = useState(false),
-    [candidate, suggest] = useState('');
+    [scanCount, setScanCount] = useState(0),
+    [candidate, suggest] = useState<string[]>([]);
   const [editing, edit] = useState(false),
-    [selected, set] = useState<string[]>([]),
+    [selected, set] = useState<string[]>(() => (e ? [] : (room.community ?? []))),
     [suit, pick] = useState('s');
   const [visible, reveal] = useState(false);
   useEffect(() => {
@@ -109,7 +111,29 @@ export function CardTable({
     pick(card[1]);
   };
   const [confirm, review] = useState<number>();
-  const count = e ? holeCount(v) : communityCount(v);
+  const live = s.stage < 4;
+  const count = e ? holeCount(v) : live ? boardSize[s.stage] : communityCount(v);
+  const clearing = live && !!room.community?.length && !selected.length;
+  const rowSizes = e
+    ? [2, 3, 4, 5].filter((n) => n <= count - selected.length)
+    : [3, 4, 5].filter((n) => n <= count && n > selected.length);
+  const rowCount =
+    scanCount === 1
+      ? 1
+      : rowSizes.includes(scanCount)
+        ? scanCount
+        : live && rowSizes.includes(count)
+          ? count
+          : (rowSizes[0] ?? 1);
+  let additions: string[] = [];
+  let problem = '';
+  if (candidate.length) {
+    try {
+      additions = scanAdditions(candidate, selected, count, v, e?.board);
+    } catch (error) {
+      problem = error instanceof Error ? error.message : 'Check these cards.';
+    }
+  }
   const input = !e || e.waiting.includes(room.me) || editing;
   const names = s.players.map((q) => q.name);
   const list = pots(s).list;
@@ -119,11 +143,17 @@ export function CardTable({
   };
   const ready = e?.preview;
   const compact = width < 700;
-  const hint = selected.length
-    ? 'Tap a selected card to remove it.'
-    : 'Only the board and winning five are saved.';
+  const hint =
+    !e && selected.length >= 3 && selected.length < count
+      ? 'Pick the next card below or scan the full row again.'
+      : selected.length
+        ? 'Tap a selected card to remove it.'
+        : e
+          ? 'Review your cards before confirming.'
+          : 'Scan a row or pick cards by suit.';
   const submit = () => {
-    if (!e) send({ kind: 'board', cards: selected });
+    if (live) send({ kind: 'street', cards: selected });
+    else if (!e) send({ kind: 'board', cards: selected });
     else send({ kind: 'hand', cards: selected, generation: e.generation });
     edit(false);
   };
@@ -134,7 +164,9 @@ export function CardTable({
           <Tag>
             {!e
               ? count
-                ? 'Community cards'
+                ? live
+                  ? streets[s.stage] + ' · ' + count + ' cards'
+                  : 'Community cards'
                 : 'Draw showdown'
               : e.board.length
                 ? 'Board'
@@ -144,7 +176,9 @@ export function CardTable({
           {!e && (
             <T size="small">
               {count
-                ? 'Enter the five cards on the table. Each live player will confirm their own cards.'
+                ? live
+                  ? 'Scan the full row or pick cards by hand. Saving shows the board to everyone.'
+                  : 'Confirm all five cards to request private hands. Scan 3, 4 or 5 cards, or pick them by hand.'
                 : 'Ask each remaining player to enter their final five cards.'}
             </T>
           )}
@@ -190,7 +224,7 @@ export function CardTable({
             <Button small label="Reset board and hands" on={() => send({ kind: 'manual' })} />
           )}
         </ScrollView>
-        {host && <Button label="Manual showdown" small on={manual} />}
+        {host && <Button label={live ? 'Back to table' : 'Manual showdown'} small on={manual} />}
       </Panel>
       <Panel style={{ flex: 1.55, padding: 9, gap: 6 }}>
         {input ? (
@@ -272,8 +306,18 @@ export function CardTable({
                 small
                 style={grow}
                 primary
-                disabled={selected.length !== count}
-                label={e ? 'Confirm my cards' : count ? 'Confirm board' : 'Request hands'}
+                disabled={!clearing && selected.length !== count}
+                label={
+                  live
+                    ? clearing
+                      ? 'Clear board'
+                      : 'Save ' + streets[s.stage].toLowerCase()
+                    : e
+                      ? 'Confirm my cards'
+                      : count
+                        ? 'Confirm board'
+                        : 'Request hands'
+                }
                 on={submit}
               />
             </View>
@@ -297,45 +341,61 @@ export function CardTable({
           mode={mode}
           changeMode={changeMode}
           close={() => camera(false)}
+          batch={{
+            options: rowSizes,
+            board: !e,
+            count: rowCount,
+            set: setScanCount,
+            review: (list) => {
+              camera(false);
+              suggest(list);
+            },
+          }}
           select={(c) => {
             camera(false);
-            suggest(c);
+            suggest([c]);
           }}
         />
       )}
-      {!!candidate && (
+      {!!candidate.length && (
         <Overlay>
-          <Tag>Check card · {nameOf(candidate)}</Tag>
-          <Faces list={[candidate]} />
-          <T>
-            {selected.includes(candidate) || e?.board.includes(candidate)
-              ? 'Already in play. Choose a different card.'
-              : !deck(v).includes(candidate)
-                ? 'This card is not in this deck.'
-                : 'Check the rank and suit before adding. The photo stays on this device.'}
+          <Tag>
+            {candidate.length === 1
+              ? 'Check card · ' + nameOf(candidate[0])
+              : e
+                ? 'Check your cards'
+                : 'Check the ' + ['', '', '', 'flop', 'turn', 'river'][candidate.length]}
+          </Tag>
+          <View style={[row, { gap: 6 }]}>
+            {candidate.map((card, i) => (
+              <Faces key={i} list={[card]} bright={additions.includes(card)} />
+            ))}
+          </View>
+          <T size="small" color={problem ? t.danger : t.ink}>
+            {problem ||
+              (candidate.length > 1 && !e && selected.length
+                ? 'Only the highlighted cards will be added.'
+                : 'Check the rank and suit before adding. The photo stays on this device.')}
           </T>
-          <View style={row}>
-            <Button small label="Enter manually" on={() => suggest('')} />
+          <View style={[row, { flexWrap: 'wrap', gap: 6 }]}>
+            <Button small label="Enter manually" on={() => suggest([])} />
             <Button
               small
               label="Scan again"
               on={() => {
-                suggest('');
+                suggest([]);
                 camera(true);
               }}
             />
             <Button
               small
-              label="Add card"
+              label={additions.length > 1 ? 'Add ' + additions.length + ' cards' : 'Add card'}
               primary
-              disabled={
-                selected.includes(candidate) ||
-                e?.board.includes(candidate) ||
-                !deck(v).includes(candidate)
-              }
+              disabled={!!problem}
               on={() => {
-                set([...selected, candidate]);
-                suggest('');
+                set([...selected, ...additions]);
+                if (candidate.length > 1) setScanCount(0);
+                suggest([]);
               }}
             />
           </View>

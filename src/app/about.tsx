@@ -14,7 +14,7 @@ export default function About() {
           style={{ width: '38%', height: 195 }}
         />
         <Panel style={grow}>
-          <Tag>Feltline · 1.6.1</Tag>
+          <Tag>Feltline · 1.7.0</Tag>
           <T bold size="lead">
             Poker Table Manager
           </T>

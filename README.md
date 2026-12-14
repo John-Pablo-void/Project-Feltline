@@ -1,10 +1,10 @@
 # Project Feltline
 
-**[Download FELTLINE 1.6.1 for Android (APK, 44 MiB)](https://github.com/John-Pablo-void/Project-Feltline/raw/refs/heads/android-apk/FELTLINE-1.6.1-arm64.apk)** · [Release notes and checksum](https://github.com/John-Pablo-void/Project-Feltline/releases/tag/v1.6.1-preview)
+**[Download FELTLINE 1.7.0 for Android (APK, 44 MiB)](https://github.com/John-Pablo-void/Project-Feltline/raw/refs/heads/android-apk/FELTLINE-1.7.0-arm64.apk)** · [Release notes and checksum](https://github.com/John-Pablo-void/Project-Feltline/releases/tag/v1.7.0-preview)
 
-This preview requires Android 7.0 or later on a 64-bit ARM phone. If the download does not start, [open the APK file page](https://github.com/John-Pablo-void/Project-Feltline/blob/android-apk/FELTLINE-1.6.1-arm64.apk) and select **Download raw file**.
+This preview requires Android 7.0 or later on a 64-bit ARM phone. If the download does not start, [open the APK file page](https://github.com/John-Pablo-void/Project-Feltline/blob/android-apk/FELTLINE-1.7.0-arm64.apk) and select **Download raw file**.
 
-FELTLINE is an offline, landscape table manager for physical poker games with fictional chips. Install the update over the previous preview to keep local games. The 1.6.1 preview uses the same room protocol as 1.5.x. Update every device to 1.6 or later to see the same seat positions. See the [roadmap](ROADMAP.md) and [verification log](DEVELOPMENT.md).
+FELTLINE is an offline, landscape table manager for physical poker games with fictional chips. Install the update over the previous preview to keep local games. The 1.7.0 preview uses the same room protocol as 1.5.x. Update the host and players to 1.7.0 for row scans and live board updates. See the [roadmap](ROADMAP.md) and [verification log](DEVELOPMENT.md).
 
 ## Explore the menus
 
@@ -51,26 +51,34 @@ If a room is unreachable, allow local network access and check that all phones a
 
 ### Automatic showdown in rooms
 
-1. At showdown, the host taps **Enter cards**, enters all five community cards, then **Confirm board**. Draw uses **Request hands** instead.
+1. At showdown, the host taps **Enter cards**, completes or checks the five community cards and taps **Confirm board**. Draw uses **Request hands** instead.
 2. Each remaining player, including the host if still in the hand, enters their own cards and taps **Confirm my cards**. Tap any card in the selected row to remove it and reopen its suit. Duplicate cards are rejected. Submitted cards are hidden on your phone. Tap **Show my cards** for a five-second look or **Hide cards** to end it early. **Correct cards** allows another submission before settlement.
 3. The host reviews the best five and the allocation for every pot. Kickers decide close hands. Only exact ties split, with odd chips awarded clockwise after the dealer. Confirm **Review awards → Distribute**. **Winning five** opens the exposed combinations.
-4. To clear entries, use **Reset board and hands**. For a disconnected player or a disputed hand, select **Manual showdown**. One-phone play always uses manual showdown.
+4. To clear entries, use **Reset board and hands**. This returns you to the board saved during betting. For a disconnected player or a disputed hand, select **Manual showdown**. One-phone play always uses manual showdown.
 
-The host device needs all live hands in memory to compare them. Use a host you trust. Each player receives their own draft and the board. The game saves only the exposed winning combinations and board for completed automatic showdowns. Losing hole cards and camera photos are excluded. Pausing discards unconfirmed cards.
+The host device needs all live hands in memory to compare them. Use a host you trust. Each player receives their own draft and the board. The host saves confirmed public streets while a hand is active. Completed automatic showdowns record the board and exposed winning combinations. Losing hole cards and camera photos are excluded. Pausing discards unconfirmed cards.
 
-### Read a card offline
+### Scan a row or pick cards by hand
 
-At a multi-phone showdown, choose **Enter cards → Scan**. The host can scan community cards and each player can scan their own cards. Single-phone showdown stays manual. The reader is an optional beta for one card at a time.
+**In a multi-phone room**, scanning is optional. The host can record the board as the hand unfolds or wait until showdown. Each live player can scan their own cards at showdown. One-phone games keep manual settlement.
 
-1. Choose **Corner** to frame an upright rank above its suit, or **Whole card** to fit one card tightly in the frame. Whole card checks both opposite corners. Both must be visible and agree.
-2. Choose **Use camera → Read card**, or **Choose photo** for a cropped JPEG or PNG up to 16 MB. Photo selection works without camera access. The device processes images locally. The room receives card values only when you confirm your set.
-3. Check both rank and suit. Choose **Add card**, **Scan again** or **Enter manually**. A duplicate in your selection or the visible board cannot be added. If glare, tilt, ornate lettering or a nonstandard deck confuses the reader, try the corner alone or use manual entry.
+| When | What to do |
+| --- | --- |
+| Flop | As host, tap **Board → Scan**. Frame all three cards, check the suggestion, tap **Add 3 cards**, then **Save flop**. |
+| Turn | Tap **Board**. Pick the next card by suit and rank, or scan the row of four. Tap **Save turn**. |
+| River | Pick the last card or scan all five in the same order. Tap **Save river**. |
+| Showdown | Tap **Enter cards** and check the board. If you have only the flop, add the last two manually. If you skipped the earlier steps, **Scan → Row** offers three, four or five cards. Tap **Confirm board**. |
+| Your hand | Tap **Scan** and place both cards side by side. Review the pair and tap **Add 2 cards**, then **Confirm my cards**. You can also enter them individually. |
 
-![Whole card in Casino, corner in Light, confirmation in Mirage, and board entry in Dark](docs/scanner-1.6.1.png)
+Tap **Use camera** or **Choose photo** for a landscape JPEG or PNG of up to 16 MB. Arrange the cards left to right with a little space between them. Show both opposite corners of every card. A darker surface and diffuse light help. Stacked or fanned cards can hide the indices. Use **Corner** or **Whole card** for a single card.
+
+A new board scan must match the earlier cards in order. Only the new cards are highlighted and added. If a card is wrong, choose **Enter manually** or **Scan again**. Tap any selected card to remove it. Adding cards only changes your draft. Saving a street shares its public cards with the room and stores them on the host. **Back to table** discards unfinished edits. The host can reopen the game with the saved board. Undoing a street removes later cards and finishing the hand clears the live board.
+
+![Scanning a flop in Casino, manual turn in Light, reviewing the turn in Mirage and scanning a pair in Dark](docs/row-scanner-1.7.0.png)
 
 ### Check photos from your deck
 
-[Download the offline card checker](https://github.com/John-Pablo-void/Project-Feltline/raw/refs/heads/android-apk/FELTLINE-1.6.1-card-check.zip). Extract **FELTLINE-card-check.html** and open it in a current desktop browser. Pick **Whole cards** or **Upright corners** and select a ZIP or individual JPEGs and PNGs. Use one framing style per batch. The checker uses the app's classifier with browser image decoding. Resizing, camera framing and compression can differ on a phone.
+[Download the offline card checker](https://github.com/John-Pablo-void/Project-Feltline/raw/refs/heads/android-apk/FELTLINE-1.7.0-card-check.zip). Extract **FELTLINE-card-check.html** and open it in a current desktop browser. Pick **Whole cards** or **Upright corners** and select a ZIP or individual JPEGs and PNGs. Use one framing style per batch. The checker tests individual cards and corners. Use the app to scan a row. Resizing, camera framing and compression can differ on a phone.
 
 - Standard unencrypted ZIPs up to 1 GiB are supported. Each run checks up to 2,000 photos of up to 16 MB each. The first 200 have previews.
 - File names or parent folders such as `As.jpg`, `10H.png` and `Queen of Clubs/001.jpg` supply optional labels. Check inferred labels. An unlabelled read needs visual review. Unreadable images count as rescans.
@@ -174,7 +182,7 @@ npm run ui
 npx expo export --platform android --platform ios --output-dir dist-native
 ```
 
-Run `npm run card-check` to build the standalone checker at `dist/card-check.html`. The card-reader regression test renders synthetic JPEGs with DejaVu Sans, DejaVu Serif, Liberation Sans and Liberation Serif. Install these fonts to reproduce the Linux font coverage. On a modified reader, run `npm run ui -- tests/recognition.spec.ts tests/card-check.spec.ts`. After changing the built-in reference shapes, use `CHROMIUM=/usr/bin/chromium node scripts/card-templates.cjs` to regenerate the occupancy masks and rerun the tests.
+Run `npm run card-check` to build the standalone checker at `dist/card-check.html`. The card-reader regression test renders synthetic JPEGs with DejaVu Sans, DejaVu Serif, Liberation Sans and Liberation Serif. Install these fonts to reproduce the Linux font coverage. On a modified reader, run `npm run ui -- tests/recognition.spec.ts tests/rows.spec.ts tests/card-check.spec.ts`. After changing the built-in reference shapes, use `CHROMIUM=/usr/bin/chromium node scripts/card-templates.cjs` to regenerate the occupancy masks and rerun the tests.
 
 The LAN integration test needs a JDK with java and javac on PATH and TCP port 42839 free on loopback. It runs the Android Java socket implementation with the same TypeScript protocol as the app. The browser tests use Python 3 to serve dist/ on 127.0.0.1 port 4076. With Chromium already installed use `CHROMIUM=/usr/bin/chromium npm run ui` instead of downloading a browser. Regenerate dist/ after source changes. The UI tests cover drag and tap behaviour, keypad and confirmation orientation, action label rotation, player statistics, pot stacks, results, side pots, history, restart, preferences, archive operations and landscape viewports. Simulated edge padding exercises constrained layouts. It does not emulate OS insets or system gestures. Native bundle export checks Metro and Hermes compilation only. See [DEVELOPMENT.md](DEVELOPMENT.md) for the run log.
 
@@ -193,7 +201,7 @@ Run init once to link the project. The preview profile explicitly requests an in
 
 ### Install on your phone
 
-The supplied **FELTLINE-1.6.1-arm64.apk** is a locally built release preview for 64-bit ARM phones with Android 7.0 (API 24) or later. It uses the same package and preview signing certificate as previews 1.0–1.6.0, with Android version code 9. Install over your previous preview to keep local games. See DEVELOPMENT.md for the exact file and certificate digests. The signing key is separate from the source archive. A later EAS release with a different signature will require removing this preview first, which can erase game data. For long-running tables, use a build signed with a key that you control and can reuse.
+The supplied **FELTLINE-1.7.0-arm64.apk** is a locally built release preview for 64-bit ARM phones with Android 7.0 (API 24) or later. It uses the same package and preview signing certificate as previews 1.0–1.6.1, with Android version code 10. Install over your previous preview to keep local games. See DEVELOPMENT.md for the exact file and certificate digests. The signing key is separate from the source archive. A later EAS release with a different signature will require removing this preview first, which can erase game data. For long-running tables, use a build signed with a key that you control and can reuse.
 
 1. Use the download link above on your phone, or copy the APK to Downloads. Verify that you trust its source and signature.
 2. Open it from Files. If Android asks, grant that particular app permission to install unknown apps. Tap **Install**, then revoke the temporary permission.

@@ -176,6 +176,16 @@ function readPair(image: CardImage, mask: Uint8Array, rank: Mark, suit: Mark) {
             const d = cells[i] - template[i];
             diff += d * d;
           }
+          // A spade widens continuously from its tip. A club has a round
+          // top lobe. Compare their ink widths above the shared stem
+          // so a small lateral shift from camera resampling is harmless.
+          if (choices === 'cs') {
+            for (let y = 0; y < 7; y++) {
+              let widthDiff = 0;
+              for (let i = y * 14; i < (y + 1) * 14; i++) widthDiff += cells[i] - template[i];
+              diff += 0.5 * widthDiff * widthDiff;
+            }
+          }
           ref.score = Math.min(ref.score, diff);
         }
     }

@@ -1,3 +1,4 @@
+import { checkCommunity } from './play';
 import { engine } from '../engine/game';
 import { assert } from '../engine/model';
 import { type RecordV1, replay } from './history';
@@ -46,6 +47,7 @@ export function readRecord(text: string) {
   );
   replay(engine, r, r.events.length);
   const { state } = replay(engine, r);
+  checkCommunity(r, state);
   assert(!r.clock || r.clock.banks.length === state.players.length, 'Clock does not match seats.');
   assert(
     r.roomHost === undefined || (Number.isInteger(r.roomHost) && state.players[r.roomHost]),

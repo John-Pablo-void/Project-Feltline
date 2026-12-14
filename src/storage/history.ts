@@ -5,6 +5,8 @@ export type RecordV1 = {
   id: string;
   name: string;
   roomHost?: number;
+  // Only cards explicitly published by the host during the current hand.
+  community?: { hand: number; cards: string[] };
   retired?: string;
   transferPending?: boolean;
   lineage?: string;

@@ -65,7 +65,7 @@ const rules: Article[] = [
   [
     'basics',
     'Automatic showdown',
-    'In a room, the host taps Enter cards and confirms the board. Each live seat submits its own cards. Verify the winning five before distributing. Switching to manual clears drafts. One phone uses manual showdown.',
+    'In a room, the host can use Board on the flop, turn and river. Scan all 3, 4 or 5 cards left to right, or pick the next card by hand. Save to share them. At showdown choose Enter cards and confirm the board. Each player can scan both hole cards together. Check the winning five before paying out. One phone uses manual showdown.',
     'multiplayer',
   ],
   [

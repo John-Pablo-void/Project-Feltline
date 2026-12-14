@@ -1,6 +1,7 @@
 import { initialClock, tick, isTimed, type Clock } from '../engine/schedule';
 import { engine } from '../engine/game';
-import { assert, type Action, type State } from '../engine/model';
+import { cards, communityCount } from '../engine/cards';
+import { assert, board, type Action, type State } from '../engine/model';
 import { advance, replay, type RecordV1, type Game } from './history';
 
 export type Store = {
@@ -31,6 +32,34 @@ export function boardOf({ state, record: r, since }: Game, last?: Action): Board
     undone: r.events.length - r.cursor,
     last,
   };
+}
+// A board annotation is independent of betting. Publishing a turn card must
+// not consume the actor's clock, clear redo or invalidate an in-flight bet.
+export function checkCommunity(record: RecordV1, state: State) {
+  const saved = record.community;
+  if (saved === undefined) return;
+  const count = saved?.cards?.length;
+  assert(
+    saved?.hand === state.hand &&
+      !state.result &&
+      communityCount(state.rules.variant) &&
+      count >= 3 &&
+      count <= board[state.stage],
+    'Invalid community cards for this hand.',
+  );
+  cards(saved.cards, count, state.rules.variant);
+}
+export function publishCommunity(store: Store, g: Game, list: string[]) {
+  const r = g.record;
+  assert(!r.retired && store.load(r.id).edited === r.edited, 'Save changed. Reopen this table.');
+  const record = {
+    ...r,
+    community: list.length ? { hand: g.state.hand, cards: list.slice() } : undefined,
+    edited: Math.max(Date.now(), r.edited + 1),
+  };
+  checkCommunity(record, g.state);
+  store.save(record);
+  g.record = record;
 }
 // Both local play and hosted games commit before any phone sees the next state.
 export function commit(store: Store, g: Game, item: Action | number) {
@@ -63,6 +92,14 @@ export function commit(store: Store, g: Game, item: Action | number) {
     clock.banks.length = next.state.players.length;
     next.record.clock = clock;
     next.since = now;
+  }
+  if (r.community) {
+    // Undoing a street must never expose undealt cards, even after a redo.
+    const count = board[next.state.stage];
+    next.record.community =
+      r.community.hand === next.state.hand && !next.state.result && count >= 3
+        ? { hand: next.state.hand, cards: r.community.cards.slice(0, count) }
+        : undefined;
   }
   next.record.edited = Math.max(Date.now(), r.edited + 1);
   store.save(next.record);

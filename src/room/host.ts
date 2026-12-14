@@ -4,6 +4,7 @@ import { pots } from '../engine/pots';
 import { engine } from '../engine/game';
 import {
   assert,
+  board as streetCount,
   validRules,
   addSide,
   removeSide,
@@ -16,17 +17,26 @@ import {
 } from '../engine/model';
 import { tableReport, type PlayerStats } from '../storage/statistics';
 import { replay, type Game, type RecordV1 } from '../storage/history';
-import { boardOf, checkpoint, commit, type Board, type Store } from '../storage/play';
+import {
+  boardOf,
+  checkCommunity,
+  publishCommunity,
+  checkpoint,
+  commit,
+  type Board,
+  type Store,
+} from '../storage/play';
 
 export type CreateRoom = { name: string; rules: Rules; player: Member } | { saved: RecordV1 };
 export type CardCommand = {
-  kind: 'board' | 'hand' | 'manual' | 'settle';
+  kind: 'street' | 'board' | 'hand' | 'manual' | 'settle';
   cards?: string[];
   generation?: number;
   review?: number;
 };
 export type Snapshot = {
   personal?: PlayerStats;
+  community?: string[];
   spectator?: boolean;
   audience?: number;
   entry?: {
@@ -176,6 +186,24 @@ export class RoomHost {
   cards(peer: string, revision: number, cmd: CardCommand) {
     const player = this.find(peer),
       b = this.board;
+    if (cmd.kind === 'street') {
+      assert(
+        peer === 'host' &&
+          player >= 0 &&
+          b &&
+          this.game &&
+          revision === b.edited &&
+          !b.state.result &&
+          b.state.stage >= 1 &&
+          b.state.stage <= 3 &&
+          communityCount(b.state.rules.variant),
+        'Only the host can set the current street.',
+      );
+      const count = streetCount[b.state.stage];
+      cards(cmd.cards, cmd.cards?.length === 0 ? 0 : count, b.state.rules.variant);
+      publishCommunity(this.store, this.game, cmd.cards);
+      return;
+    }
     assert(
       b && b.edited === revision && b.state.stage === 4 && !b.state.result && player >= 0,
       'Showdown closed.',
@@ -234,6 +262,7 @@ export class RoomHost {
       const r = options.saved;
       assert(!r.retired, 'This game has a new host.');
       this.game = replay(engine, r);
+      checkCommunity(r, this.game.state);
       assert(
         r.roomHost !== undefined && this.game.state.players[r.roomHost],
         'This is not a room save.',
@@ -269,6 +298,7 @@ export class RoomHost {
     return {
       me,
       spectator,
+      community: this.board ? this.game?.record.community?.cards.slice() : undefined,
       personal: !spectator && this.board ? this.reports?.[me] : undefined,
       audience: this.viewers.size,
       entry: spectator ? undefined : this.entry(me),
