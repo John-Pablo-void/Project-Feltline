@@ -2,22 +2,11 @@ import { cards, type Variant } from './cards';
 import { assert } from './model';
 import { recognize, type CardImage } from './recognize';
 
-// Use the same aspect ratio for the camera overlay and the cropped sensor image.
+// Proportions of the example row and legacy evenly spaced layout.
 export function rowFrame(count: number) {
   assert(Number.isInteger(count) && count >= 2 && count <= 5, 'Choose two to five cards.');
-  return { aspect: count * 0.74, scale: 0.94, width: Math.min(count * 420, 1600) };
+  return { aspect: count * 0.74, scale: 0.94 };
 }
-export function fitFrame(width: number, height: number, guide: { aspect: number; scale: number }) {
-  const h = Math.round(Math.min(height, width / guide.aspect) * guide.scale);
-  const w = Math.round(h * guide.aspect);
-  return {
-    originX: Math.floor((width - w) / 2),
-    originY: Math.floor((height - h) / 2),
-    width: w,
-    height: h,
-  };
-}
-
 type Band = [number, number];
 // Estimate the extent of the paper. Counting along both axes ignores isolated
 // suit marks, table texture and gaps in the artwork on face cards.
@@ -107,15 +96,18 @@ export function scanAdditions(
   limit: number,
   variant?: Variant,
   board?: string[],
+  photoCount = scanned.length,
 ) {
-  const rescan = board === undefined && scanned.length > 1;
+  assert(photoCount >= scanned.length && photoCount <= limit, 'Check the number of cards.');
+  const rescan = board === undefined && photoCount > 1;
   if (rescan) {
+    cards(scanned, scanned.length, variant);
     assert(
-      scanned.length >= 3 && selected.every((c, i) => c === scanned[i]),
-      'These cards differ from your board. Keep the same order or correct the board first.',
+      photoCount >= 3 && selected.every((c) => scanned.includes(c)),
+      'These cards differ from your board. Show every saved card or correct the board first.',
     );
   }
-  const added = rescan ? scanned.slice(selected.length) : scanned;
+  const added = rescan ? scanned.filter((c) => !selected.includes(c)) : scanned;
   assert(added.length > 0 && selected.length + added.length <= limit, 'Check the number of cards.');
   const all = [...(board ?? []), ...selected, ...added];
   cards(all, all.length, variant);

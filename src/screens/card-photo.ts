@@ -3,8 +3,8 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { getDocumentAsync } from 'expo-document-picker';
 import { File, Paths } from 'expo-file-system';
 import { decode } from 'jpeg-js';
-import { fitFrame, rowFrame } from '@/engine/card-row';
-import { frame, type ScanMode } from '@/engine/recognize';
+import { photoEdge } from '@/engine/card-photo';
+import type { ScanMode } from '@/engine/recognize';
 
 export class PhotoError extends Error {}
 export type Capture = { uri: string; width: number; height: number };
@@ -27,8 +27,7 @@ function release(uri: string) {
 
 export async function cardPhoto(mode: ScanMode, capture?: Capture, count = 1) {
   let uri = capture?.uri;
-  const row = count > 1;
-  const guide = row ? rowFrame(count) : frame[mode];
+  const corner = count === 1 && mode === 'corner';
   try {
     if (!uri) {
       const pick = await getDocumentAsync({
@@ -49,26 +48,13 @@ export async function cardPhoto(mode: ScanMode, capture?: Capture, count = 1) {
       (await new Promise<{ width: number; height: number }>((resolve, reject) => {
         Image.getSize(source, (width, height) => resolve({ width, height }), reject);
       }));
-    if (
-      row &&
-      !capture &&
-      (width < count * 180 || height < 240 || width < height || width / height > count * 1.1)
-    )
-      throw new PhotoError('Choose a landscape photo with all ' + count + ' cards in one row.');
-    if (Math.min(width, height) < (row || mode === 'whole' ? 180 : 45))
+    if (!Number.isFinite(width + height) || Math.min(width, height) < (corner ? 40 : 120))
       throw new PhotoError('The image is too small. Try a closer photo.');
-    if (!row && Math.max(width, height) > Math.min(width, height) * 3)
-      throw new PhotoError('Crop the photo to one card or corner.');
-    const options = capture ? undefined : { maxWidth: row ? 1800 : 1280, maxHeight: 1280 };
-    const context = ImageManipulator.manipulate(uri, options);
+    // Preserve every edge, including the margins outside the preview. Limit
+    // both decoded pixels and the longest edge for wide or portrait photos.
+    const edge = photoEdge(width, height, count, corner);
+    const context = ImageManipulator.manipulate(uri, { maxWidth: edge, maxHeight: edge });
     try {
-      if (capture) {
-        context.crop(fitFrame(width, height, guide));
-      } else if (!row && mode === 'whole' && width > height) context.rotate(90);
-      // A five-card row can be much wider than a standard camera photo.
-      const target =
-        row && !capture ? Math.min(guide.width, Math.floor((1050 * width) / height)) : guide.width;
-      context.resize({ width: target });
       const rendered = await context.renderAsync();
       try {
         const output = await rendered.saveAsync({
@@ -82,8 +68,8 @@ export async function cardPhoto(mode: ScanMode, capture?: Capture, count = 1) {
             : await new File(output.uri).bytes();
           return decode(bytes, {
             useTArray: true,
-            maxResolutionInMP: row ? 2 : 1,
-            maxMemoryUsageInMB: row ? 64 : 24,
+            maxResolutionInMP: corner ? 1 : 3,
+            maxMemoryUsageInMB: corner ? 24 : 96,
           });
         } finally {
           release(output.uri);

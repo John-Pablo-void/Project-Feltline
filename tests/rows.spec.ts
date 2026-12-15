@@ -30,7 +30,7 @@ async function photo(page: Page, cards: string[], style = 'felt') {
         const glyph = '♣♦♥♠'['cdhs'.indexOf(suit)];
         x.fillText(glyph, 0, 45);
         for (const flip of [false, true]) {
-          if (style === 'hidden' && i === 1 && flip) break;
+          if (i === 1 && (style === 'blank' || (style === 'hidden' && flip))) break;
           x.font = 'bold 55px "Liberation Sans"';
           x.fillText(rank === 'T' ? '10' : rank, -144, -216, 58);
           x.font = '48px "Liberation Sans"';
@@ -70,13 +70,13 @@ async function tap(p: Page, ...names: string[]) {
   await p.bringToFront();
   for (const name of names) await p.getByRole('button', { name, exact: true }).last().click();
 }
-async function scan(p: Page, list: string[]) {
-  const buffer = await photo(p, list);
+async function scan(p: Page, list: string[], style = 'felt') {
+  const buffer = await photo(p, list, style);
   const waiting = p.waitForEvent('filechooser');
   await tap(p, 'Choose photo');
   await (await waiting).setFiles({ name: 'cards.jpg', mimeType: 'image/jpeg', buffer });
 }
-async function flop(h: Page, g: Page) {
+async function deal(h: Page, g: Page) {
   await h.goto('/');
   await tap(h, 'Multi-phone', 'Host room');
   await h.getByLabel('Your name').fill('Rose');
@@ -87,7 +87,11 @@ async function flop(h: Page, g: Page) {
   await g.getByLabel('Your name').fill('Sam');
   await g.getByLabel('Room code').fill(code);
   await tap(g, 'Connect');
-  await tap(h, 'Start game', 'Call 5');
+  await tap(h, 'Start game');
+}
+async function flop(h: Page, g: Page) {
+  await deal(h, g);
+  await tap(h, 'Call 5');
   await tap(g, 'Check');
   await expect(h.getByRole('button', { name: 'Board', exact: true })).toBeVisible();
   await expect(g.getByRole('button', { name: 'Board', exact: true })).toHaveCount(0);
@@ -117,7 +121,7 @@ test('host scans 3, 4 and 5, then each phone scans two private cards', async ({
   await expect(h.getByText(/differ from your board/)).toBeVisible();
   await expect(h.getByRole('button', { name: 'Add card' })).toBeDisabled();
   await tap(h, 'Scan again');
-  await scan(h, four);
+  await scan(h, [...four].reverse());
   await tap(h, 'Add card', 'Save turn');
   await expect(g.getByText('8♥', { exact: true })).toBeVisible();
   await next(h, g);
@@ -153,8 +157,9 @@ test('a flop scan can be completed manually on later streets or together at show
   await flop(h, g);
   await h.setViewportSize({ width: 568, height: 320 });
   await tap(h, 'Board', 'Scan');
-  await scan(h, three);
-  await tap(h, 'Add 3 cards', 'Save flop');
+  await scan(h, three, 'blank');
+  await expect(h.getByText(/fill in the missing/)).toBeVisible();
+  await tap(h, 'Add 2 cards', 'K of spades', 'Save flop');
   await next(h, g);
   await tap(h, 'Board', '♥ Hearts', '8 of hearts', 'Save turn');
   await next(h, g);
@@ -169,7 +174,77 @@ test('a flop scan can be completed manually on later streets or together at show
   await expect(g.getByText('2♣', { exact: true })).toBeVisible();
 });
 
-test('the live camera crop reads a simulated landscape flop before confirmation', async ({
+test('private cards from the deal survive bets without being sent or shown until reviewed', async ({
+  page: h,
+  context,
+}) => {
+  test.setTimeout(150000);
+  const g = await context.newPage();
+  await deal(h, g);
+  await h.setViewportSize({ width: 568, height: 320 });
+  await tap(h, 'My cards', 'Q of spades', '10 of spades', 'Save my cards');
+  await tap(g, 'My cards', 'Scan');
+  await scan(g, ['7d', 'Qh']);
+  await tap(g, 'Add 2 cards');
+  await tap(h, 'Call 5');
+  await expect(g.getByLabel('Remove 7 of diamonds')).toBeVisible();
+  await tap(g, 'Save my cards', 'Check');
+  for (const p of [h, g]) {
+    for (const text of ['Q♠', '7♦'])
+      await expect(p.getByText(text, { exact: true })).toHaveCount(0);
+    expect(
+      await p.evaluate(() =>
+        Object.values(localStorage).some((value: string) => /"(?:Qs|7d|Qh|Ts)"/.test(value)),
+      ),
+    ).toBe(false);
+  }
+  await tap(h, 'Board', 'Scan');
+  await scan(h, three);
+  await tap(h, 'Add 3 cards', 'Save flop');
+  await tap(g, 'My cards');
+  await expect(g.getByRole('button', { name: 'A of spades', exact: true })).toBeDisabled();
+  await tap(g, 'Back to table');
+  for (let i = 0; i < 3; i++) await next(h, g);
+  await tap(h, 'Enter cards', '♥ Hearts', '8 of hearts', '♣ Clubs', '2 of clubs', 'Confirm board');
+  await expect(g.getByRole('button', { name: 'Review my cards' })).toBeVisible();
+  await expect(g.getByText('7♦', { exact: true })).toHaveCount(0);
+  await tap(h, 'Review my cards');
+  await expect(h.getByLabel('Remove Q of spades')).toBeVisible();
+  await tap(h, 'Confirm my cards');
+  await expect(h.getByRole('button', { name: 'Review awards' })).toHaveCount(0);
+  await tap(g, 'Review my cards', 'Confirm my cards');
+  await tap(h, 'Review awards', 'Distribute', 'Next hand', 'My cards');
+  await expect(h.getByLabel('Remove Q of spades')).toHaveCount(0);
+  await expect(h.getByRole('button', { name: 'Save my cards' })).toBeDisabled();
+});
+
+test('a later public card that conflicts with a private draft requires correction', async ({
+  page: h,
+  context,
+}) => {
+  const g = await context.newPage();
+  await deal(h, g);
+  await tap(g, 'My cards', 'A of spades', 'Q of spades', 'Save my cards');
+  await tap(h, 'Call 5');
+  await tap(g, 'Check');
+  await tap(h, 'Board', 'A of spades', 'K of spades', 'J of spades', 'Save flop');
+  await expect(g.getByText('A♠', { exact: true })).toBeVisible();
+  await tap(g, 'My cards');
+  await expect(g.getByRole('button', { name: 'Save my cards' })).toBeDisabled();
+  await tap(
+    g,
+    'Remove A of spades',
+    '10 of spades',
+    'Save my cards',
+    'My cards',
+    'Clear',
+    'Forget my cards',
+    'My cards',
+  );
+  await expect(g.getByRole('button', { name: 'Save my cards' })).toBeDisabled();
+});
+
+test('the live camera reads a simulated landscape flop before confirmation', async ({
   page: h,
   context,
 }) => {
@@ -191,7 +266,11 @@ test('the live camera crop reads a simulated landscape flop before confirmation'
       const draw = () => {
         ctx.fillStyle = '#063732';
         ctx.fillRect(0, 0, 1280, 720);
-        ctx.drawImage(image, 40, 90, 1200, 540);
+        ctx.save();
+        ctx.translate(544, 345);
+        ctx.rotate(-0.2);
+        ctx.drawImage(image, -480, -226, 960, 452);
+        ctx.restore();
       };
       draw();
       const stream = canvas.captureStream(12);
@@ -202,7 +281,7 @@ test('the live camera crop reads a simulated landscape flop before confirmation'
       return stream;
     };
   }, encoded);
-  await tap(h, 'Board', 'Scan', 'Use camera', 'Read 3 cards');
+  await tap(h, 'Board', 'Scan', 'Use camera', 'Take photo');
   await expect(h.getByRole('button', { name: 'Add 3 cards' })).toBeVisible();
   await expect(g.getByText('A♠', { exact: true })).toHaveCount(0);
   await tap(h, 'Add 3 cards', 'Save flop');

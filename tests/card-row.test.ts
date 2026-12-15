@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import { strict as a } from 'node:assert';
-import { fitFrame, rowFrame, scanAdditions } from '../src/engine/card-row';
+import { photoEdge } from '../src/engine/card-photo';
+import { rowFrame, scanAdditions } from '../src/engine/card-row';
 import { standard } from '../src/engine/model';
 import { RoomHost } from '../src/room/host';
 import { readRecord } from '../src/storage/backup';
@@ -9,10 +10,12 @@ import type { RecordV1 } from '../src/storage/history';
 const flop = ['As', 'Ks', 'Js'],
   turn = [...flop, '8h'],
   river = [...turn, '2c'];
-test('a later photo checks the board prefix, appends the new cards once and never edits the draft', () => {
+test('a later photo checks the saved board in any orientation, appends the new cards once and never edits the draft', () => {
   a.deepEqual(scanAdditions(flop, [], 5), flop);
   a.deepEqual(scanAdditions(turn, flop, 5), ['8h']);
   a.deepEqual(scanAdditions(river, turn, 5), ['2c']);
+  a.deepEqual(scanAdditions([...river].reverse(), turn, 5), ['2c']);
+  a.deepEqual(scanAdditions(['Js', '8h', 'As', 'Ks'], flop, 4), ['8h']);
   a.deepEqual(scanAdditions(river, flop, 5), ['8h', '2c']);
   a.deepEqual(scanAdditions(['8h'], flop, 5), ['8h']);
   a.deepEqual(scanAdditions(['Qh', 'Ts'], [], 2, undefined, river), ['Qh', 'Ts']);
@@ -24,25 +27,29 @@ test('a later photo checks the board prefix, appends the new cards once and neve
   a.throws(() => scanAdditions(['Ah', ...turn.slice(1)], flop, 5), /differ/);
   a.deepEqual(flop, ['As', 'Ks', 'Js']);
 });
-test('camera crops stay centred for every supported row and sensor orientation', () => {
-  for (const n of [2, 3, 4, 5])
+test('the entire photo fits the pixel budget without assuming sensor orientation', () => {
+  for (const n of [1, 2, 3, 4, 5])
     for (const [w, h] of [
       [1920, 1080],
       [4032, 3024],
       [960, 1280],
       [640, 480],
+      [4000, 4000],
+      [720, 2900],
     ]) {
-      const guide = rowFrame(n);
-      const r = fitFrame(w, h, guide);
-      a.ok(
-        r.originX >= 0 &&
-          r.originY >= 0 &&
-          Math.abs(2 * r.originX + r.width - w) <= 1 &&
-          Math.abs(2 * r.originY + r.height - h) <= 1,
-      );
-      a.ok(Math.abs(r.width / r.height - guide.aspect) < 0.01);
+      const limit = photoEdge(w, h, n, false);
+      a.equal(limit, photoEdge(h, w, n, false));
+      const scale = Math.min(1, limit / Math.max(w, h));
+      a.ok(Math.round(w * scale) * Math.round(h * scale) <= 3000000);
+      a.ok(photoEdge(w, h, n, true) <= 660);
     }
   for (const n of [0, 1, 1.5, 6, NaN]) a.throws(() => rowFrame(n));
+});
+test('missing indices can be filled manually without replacing an earlier street', () => {
+  a.deepEqual(scanAdditions(['As', 'Js'], [], 3, undefined, undefined, 3), ['As', 'Js']);
+  a.deepEqual(scanAdditions(['7d'], [], 2, undefined, [], 2), ['7d']);
+  a.throws(() => scanAdditions(['As', 'Js', '8h'], flop, 4, undefined, undefined, 4), /differ/);
+  a.throws(() => scanAdditions(['As', 'As'], [], 3, undefined, undefined, 3));
 });
 function table(draw = false) {
   let save: RecordV1;

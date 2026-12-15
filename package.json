@@ -1,6 +1,6 @@
 {
   "name": "feltline",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "main": "expo-router/entry",
   "dependencies": {
     "@expo-google-fonts/cinzel": "^0.4.2",
@@ -43,9 +43,11 @@
     "react-native-worklets": "0.13.0"
   },
   "devDependencies": {
+    "@letele/playing-cards": "0.1.0",
     "@playwright/test": "^1.66.0",
     "@types/node": "^26.6.12",
     "@types/react": "~19.3.0",
+    "@types/react-dom": "^19.3.0",
     "@zip.js/zip.js": "2.27.0",
     "esbuild": "0.28.2",
     "eslint": "9",

@@ -1,8 +1,9 @@
 import { useState, useRef, useEffect } from 'react';
 import { View, ScrollView, useWindowDimensions } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import { readRow, rowFrame } from '@/engine/card-row';
-import { frame, recognize, type ScanMode } from '@/engine/recognize';
+import { rowFrame } from '@/engine/card-row';
+import { readPhoto, type Reading } from '@/engine/card-photo';
+import { frame, readLooseCorner, type ScanMode } from '@/engine/recognize';
 import { Button, Overlay, T, Tag } from '@/components/ui';
 import { center, row, grow, useDesign } from '@/theme';
 import { parseCode } from '@/room/protocol';
@@ -78,7 +79,7 @@ export function Scanner({
     options: number[];
     board: boolean;
     set: (n: number) => void;
-    review: (list: string[]) => void;
+    review: (reading: Reading) => void;
   };
   close: () => void;
   select: (value: string) => void;
@@ -103,13 +104,13 @@ export function Scanner({
   const count = batch?.count ?? 1;
   const many = count > 1;
   const box = many ? rowFrame(count) : frame[mode];
-  const w = many ? Math.min(h * box.aspect, width * 0.49, 430) : h;
-  const cameraHeight = many ? w / box.aspect : h;
-  const frameH = cameraHeight * box.scale;
+  const w = qr ? h : Math.min(width * 0.48, 430, h * 1.35);
+  const cameraHeight = qr ? h : Math.min(h, w * 0.75);
+  const frameH = Math.min(h - 8, (w - 16) / box.aspect) * box.scale;
   const frameW = frameH * box.aspect;
   const whole = mode === 'whole';
   const compact = width < 720;
-  const showGuide = many && h - cameraHeight >= 94;
+  const showGuide = !camera && many && h - frameH >= 100;
   const title = qr
     ? 'Scan invite'
     : many
@@ -119,10 +120,11 @@ export function Scanner({
         ' cards'
       : 'Card reader · Beta';
   const guide = many
-    ? 'Line up ' + count + ' cards left to right. Show both corners.'
+    ? (count === 2 ? 'Show both cards.' : 'Show all ' + count + ' cards.') +
+      ' Any rotation is fine. Leave a small gap on a darker surface.'
     : whole
-      ? 'Fit a single card in the frame. Both opposite corners must match.'
-      : 'Fill the frame with one upright corner. Include the rank and suit.';
+      ? 'Show one whole card at any rotation. Both opposite corners help verify the result.'
+      : 'Move close enough to show just one rank and its suit. Any rotation works.';
   async function read(fromCamera: boolean) {
     if (busy) return;
     wait(true);
@@ -135,8 +137,8 @@ export function Scanner({
       const image = await cardPhoto(mode, photo, count);
       if (!image || !active.current) return;
       try {
-        if (many && batch) batch.review(readRow(image, count));
-        else select(recognize(image, mode));
+        if (batch && (many || whole)) batch.review(readPhoto(image, count));
+        else select(readLooseCorner(image));
       } catch (e) {
         fail(e instanceof Error ? e.message : 'Try a clearer photo.');
       }
@@ -194,6 +196,7 @@ export function Scanner({
                 <CameraView
                   ref={cam}
                   facing="back"
+                  ratio={qr ? undefined : '4:3'}
                   style={grow}
                   onCameraReady={() => enable(true)}
                   onMountError={() => {
@@ -217,7 +220,7 @@ export function Scanner({
                 />
               </View>
             ) : null}
-            {!qr && (
+            {!qr && !camera && (
               <View
                 pointerEvents="none"
                 style={[
@@ -233,15 +236,17 @@ export function Scanner({
                       center,
                       {
                         height: '100%',
-                        borderColor: camera ? '#ffd677' : t.gold,
-                        borderWidth: many ? 1.5 : 2,
-                        borderRadius: 6,
+                        transform: [
+                          { rotate: (many ? (i - (count - 1) / 2) * 3 : whole ? -9 : 0) + 'deg' },
+                        ],
                       },
                     ]}
                   >
-                    {!camera && (
-                      <Example mode={many ? 'whole' : mode} h={frameH * 0.89} index={i} />
-                    )}
+                    <Example
+                      mode={many ? 'whole' : mode}
+                      h={frameH * (many ? 0.84 : 0.89)}
+                      index={i}
+                    />
                   </View>
                 ))}
               </View>
@@ -284,7 +289,7 @@ export function Scanner({
                     primary={many}
                     disabled={busy}
                     style={{ ...grow, paddingHorizontal: 2 }}
-                    label={batch.options.length === 1 ? batch.options[0] + ' cards' : 'Row'}
+                    label={batch.options.length === 1 ? batch.options[0] + ' cards' : 'Group'}
                     on={() => {
                       fail('');
                       batch.set(batch.options[0]);
@@ -326,7 +331,7 @@ export function Scanner({
                 <Button
                   small
                   primary
-                  label={busy ? 'Reading…' : many ? 'Read ' + count + ' cards' : 'Read card'}
+                  label={busy ? 'Analysing…' : 'Take photo'}
                   disabled={busy || !ready}
                   on={() => void read(true)}
                 />
@@ -345,7 +350,7 @@ export function Scanner({
             {!qr && (
               <Button
                 small
-                label={busy && !camera ? 'Reading…' : 'Choose photo'}
+                label={busy && !camera ? 'Analysing…' : 'Choose photo'}
                 disabled={busy}
                 on={() => void read(false)}
               />

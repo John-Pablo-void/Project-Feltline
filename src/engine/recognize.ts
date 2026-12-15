@@ -148,15 +148,22 @@ function sample(m: Mark, w: number, h: number, mask: Uint8Array, angle: number) 
   return cells;
 }
 
-function readPair(image: CardImage, mask: Uint8Array, rank: Mark, suit: Mark) {
+function readPair(image: CardImage, mask: Uint8Array, rank: Mark, suit: Mark, free = false) {
   const { width: w, height: h, data } = image;
   const dx = (rank.left + rank.right - suit.left - suit.right) / 2;
   const dy = (suit.top + suit.bottom - rank.top - rank.bottom) / 2;
   const angle = Math.atan2(dx, dy);
-  const rh = rank.bottom - rank.top + 1,
-    sh = suit.bottom - suit.top + 1;
+  const span = (m: Mark) =>
+    free ? Math.max(m.right - m.left, m.bottom - m.top) + 1 : m.bottom - m.top + 1;
+  const rh = span(rank),
+    sh = span(suit);
+  const gap = Math.hypot(dx, dy);
   assert(
-    Math.abs(angle) < 0.49 && dy > 0 && dy < 2 * (rh + sh) && rh >= 0.55 * sh && rh <= 3 * sh,
+    (free
+      ? gap > 0.3 * (rh + sh) && gap < 2 * (rh + sh)
+      : Math.abs(angle) < 0.49 && dy > 0 && dy < 2 * (rh + sh)) &&
+      rh >= 0.55 * sh &&
+      rh <= 3 * sh,
     retry,
   );
   const red = redFraction(suit, data);
@@ -222,6 +229,33 @@ function readCorner(image: CardImage) {
   const result = readPair(image, mask, rank, suit);
   assert(marks.length === 1 || result[0] === 'T', unsure);
   return result;
+}
+
+// For a close-up the card edges may be outside the photo. The line from
+// the rank to the suit still gives the orientation of both symbols.
+export function readLooseCorner(image: CardImage) {
+  try {
+    return recognize(image, 'corner');
+  } catch {
+    const { width: w, height: h, data } = image;
+    assert(w >= 30 && h >= 30 && w * h <= 1000000 && data.length === 4 * w * h, retry);
+    const mask = inkMask(image);
+    const marks = components(mask, w, h);
+    assert(marks.length === 2 || marks.length === 3, retry);
+    const possible = new Set<string>();
+    for (const suit of marks) {
+      const parts = marks.filter((m) => m !== suit);
+      const rank = parts.length === 2 ? join(parts[0], parts[1]) : parts[0];
+      try {
+        const card = readPair(image, mask, rank, suit, true);
+        if (parts.length === 1 || card[0] === 'T') possible.add(card);
+      } catch {
+        // The opposite orientation is still a candidate.
+      }
+    }
+    assert(possible.size === 1, unsure);
+    return [...possible][0];
+  }
 }
 
 export type ScanMode = 'corner' | 'whole';

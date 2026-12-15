@@ -1,5 +1,6 @@
 import { ZipReader, BlobReader } from '@zip.js/zip.js/index-native.js';
-import { frame, recognize } from '../src/engine/recognize';
+import { photoEdge, readPhoto } from '../src/engine/card-photo';
+import { readLooseCorner } from '../src/engine/recognize';
 
 const byId = (id) => document.getElementById(id);
 const mode = byId('mode'),
@@ -9,8 +10,8 @@ const mode = byId('mode'),
 const setHint = () => {
   byId('hint').textContent =
     mode.value === 'whole'
-      ? 'Fit a single card tightly in each frame. Both opposite corners must be visible.'
-      : 'Crop each photo to the upright rank and suit in one corner.';
+      ? 'Show one whole card against a contrasting background. Any rotation is fine.'
+      : 'Crop each photo to the rank and suit in one corner.';
 };
 setHint();
 mode.onchange = setHint;
@@ -89,32 +90,24 @@ async function read(blob, kind, preview) {
   const bitmap = await createImageBitmap(blob);
   try {
     const { width: w, height: h } = bitmap;
-    const turn = kind === 'whole' && w > h;
-    if (Math.min(w, h) < (kind === 'whole' ? 180 : 45) || Math.max(w, h) > Math.min(w, h) * 3)
-      throw Error();
+    const whole = kind === 'whole';
+    if (Math.min(w, h) < (whole ? 120 : 40)) throw Error();
+    const scale = Math.min(1, photoEdge(w, h, 1, !whole) / Math.max(w, h));
     const canvas = document.createElement('canvas');
-    canvas.width = frame[kind].width;
-    canvas.height = Math.round(canvas.width * (turn ? w / h : h / w));
+    canvas.width = Math.round(w * scale);
+    canvas.height = Math.round(h * scale);
     const c = canvas.getContext('2d');
-    if (turn) {
-      c.translate(canvas.width, 0);
-      c.rotate(Math.PI / 2);
-    }
-    c.drawImage(
-      bitmap,
-      0,
-      0,
-      turn ? canvas.height : canvas.width,
-      turn ? canvas.width : canvas.height,
-    );
+    c.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
     if (preview) {
       const thumb = document.createElement('canvas');
-      thumb.width = 108;
-      thumb.height = Math.round((108 * canvas.height) / canvas.width);
+      const ratio = Math.min(108 / canvas.width, 170 / canvas.height);
+      thumb.width = Math.max(1, Math.round(canvas.width * ratio));
+      thumb.height = Math.max(1, Math.round(canvas.height * ratio));
       thumb.getContext('2d').drawImage(canvas, 0, 0, thumb.width, thumb.height);
       preview.src = thumb.toDataURL('image/jpeg', 0.84);
     }
-    return recognize(c.getImageData(0, 0, canvas.width, canvas.height), kind);
+    const pixels = c.getImageData(0, 0, canvas.width, canvas.height);
+    return whole ? readPhoto(pixels, 1).cards[0] : readLooseCorner(pixels);
   } finally {
     bitmap.close();
   }

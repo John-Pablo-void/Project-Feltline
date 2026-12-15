@@ -1,5 +1,23 @@
 # Feltline development log
 
+## 1.8.0 · Private hands and angled photos
+
+- Each active player in a room can open **My cards** from the deal. A local draft belongs to that table, seat and hand. A bet does not close an editor. The saved draft stays hidden when the host requests hands. **Review my cards → Confirm my cards** sends a hand through the existing showdown command. Community conflicts block submission. Folding, leaving or finishing the hand removes the draft.
+- The full camera frame or selected file is bounded before JPEG decoding. The reader finds bright paper, traces convex outlines, fits four edges and samples two opposing indices through a projective transform. If paper regions touch, it tries to separate their centres before fitting the edges again. The earlier row reader remains available for closely cropped shots. The scanner can return a partial suggestion with an explicit one-corner warning or a gap for manual entry.
+- Board scans compare saved card identities regardless of photo rotation. The host can keep a scanned flop and add either later street by hand. Spectator permissions, on-disk schema, automatic showdown messages and shared-phone settlement are unchanged.
+- The offline checker shares the bounded photo size, full-card detection and arbitrary-angle corner matcher. The condensed rank masks were generated from the CC0 deck by Letele Motebang. The deck is a development dependency. No photos or room data are bundled.
+
+### Verification on 2026-12-15
+
+- TypeScript, ESLint, 57 Node tests, the encrypted Android TCP integration test and 46 Playwright tests passed. Browser checks included a tilted simulated video stream, file selection, private editing across another player's bet, duplicate handling, board conflicts, manual completion, explicit submission and clearing at the next deal.
+- The perspective test rendered 13 rotated JPEG scenes with one to five cards, including touching corners. Additional checks covered 6 rotated close-ups, unreadable indices, mismatched counts and all 52 illustrated CC0 cards. The latter deck contributed rank masks and is a regression fixture. Accuracy on a held-out physical deck remains unmeasured.
+- Generated 16 room saves with 1.7.0 across all variants and two to five seats. All rooms reopened and all 72 replay positions matched. Imported a 1.7.0 JSON save in the browser, verified its public flop, host and room reopening option, then continued offline on one phone.
+- Exported web and iOS bundles. Android Gradle assembled the ARM64 release with R8 and lintVitalRelease. Compared 69 app source files to the Android source map and the packaged Hermes bytecode to the generated bundle. All 1,282 non-signature entries matched the Gradle output, including 30 native libraries. The APK passed zip integrity, 16 KiB alignment and signature v2 and v3 verification. Device camera checks, Android installation and native iOS testing remain open.
+- The previous Android signing key was unavailable. The distributed APK uses the separate package `com.johnpablovoid.feltline.preview`, version code 11, minimum API 24 and target API 36. Set `FELTLINE_SIDE_BY_SIDE=1` for prebuild and assembly. Keep both signing credentials and backups outside version control. Existing installations retain their own storage.
+- Preview certificate SHA-256 is `c42658d456922bb80186a16bb2ec4d9a02f1b198d614906227be9d39cfb1c958`.
+- `FELTLINE-1.8.0-arm64.apk` is 46,343,874 bytes. SHA-256 is `1579d9195d66ab800f521ff6f38a15ccf166b1565577866fd52477c4dfd4e8cc`.
+- `FELTLINE-1.8.0-card-check.zip` contains the offline single-card checker. SHA-256 is `70d6e8332ce6e1a2a4cf87bf6da6bd73d3441fd135a6d12e1e1b73289a08ffdc`.
+
 ## 1.7.0 · Hole cards and progressive community scans
 
 - The camera and photo picker support a horizontal row of two to five cards. The reader locates light card faces, falls back to evenly spaced guide cells on pale surfaces and checks both opposing indices on every card. A width comparison above the stem helps distinguish spades from clubs after video resampling. A failed read leaves the existing selection untouched.

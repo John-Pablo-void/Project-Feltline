@@ -6,7 +6,7 @@ import { CardTable, Winners } from './cards';
 import { Invite } from './invite';
 
 import { useCallback, useEffect, useState, useRef } from 'react';
-import { View, ScrollView, Pressable, BackHandler } from 'react-native';
+import { View, ScrollView, Pressable, BackHandler, useWindowDimensions } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Menu, Undo2, Redo2, Check, Coins, ChartColumn } from '@/components/icons';
 import { selectionAsync, notificationAsync, NotificationFeedbackType } from 'expo-haptics';
@@ -58,6 +58,22 @@ export function Session({
     [dialog, modal] = useState<'winners' | 'invite' | 'adjust' | 'schedule'>();
   const guest = !!room && room.me !== room.host;
   const multiplayer = !!room;
+  const { width } = useWindowDimensions();
+  // Never attach early hole cards to the table, action history, or room messages.
+  // Scope them to this seat and hand even if a navigation screen is reused.
+  const player = room && s.players[room.me];
+  const handKey =
+    player && !player.fold && !player.out && !player.away && !s.result
+      ? JSON.stringify([r.id, room?.me, s.hand])
+      : undefined;
+  const [privateHand, remember] = useState<{ key: string; cards: string[] }>();
+  const [openHand, viewHand] = useState<string>();
+  const localCards = privateHand?.key === handKey ? privateHand?.cards : undefined;
+  const editingHand = !!handKey && handKey === openHand;
+  useEffect(() => {
+    if (privateHand && privateHand.key !== handKey) remember(undefined);
+    if (openHand && !editingHand) viewHand(undefined);
+  }, [privateHand, handKey, openHand, editingHand]);
   useEffect(() => {
     if (!guest) disk.rememberTable(r.id, multiplayer);
   }, [guest, r.id, multiplayer]);
@@ -123,12 +139,13 @@ export function Session({
         if (error) fail('');
         else if (dialog) modal(undefined);
         else if (pending) ask(undefined);
+        else if (panel === null && editingHand) viewHand(undefined);
         else if (panel === null) show('menu');
         else show(null);
         return true;
       });
       return () => back.remove();
-    }, [error, pending, panel, dialog]),
+    }, [error, pending, panel, dialog, editingHand]),
   );
   function perform(item: Action | number, confirmed = false) {
     if (
@@ -217,6 +234,7 @@ export function Session({
   useEffect(() => {
     if (boardHand !== undefined && !editingBoard) openBoard(undefined);
   }, [boardHand, editingBoard]);
+  const showHand = !!handKey && !room?.entry && !editingBoard && (!review || auto !== r.edited);
   const champion = !!s.result && s.players.filter((q) => q.stack).length === 1;
   const who = s.players[s.actor];
   const angle = !room && p.facePlayer && who ? seatAngle(s.seats, s.actor, s.sides) : undefined;
@@ -241,12 +259,25 @@ export function Session({
             · {missing ? missing + ' offline' : 'Menu'}
           </T>
         </Pressable>
-        <T one size="small" style={{ flexShrink: 1 }}>
-          Lv {s.level}　 SB {s.small}　 BB {s.big}
-        </T>
+        {(!showHand || width >= 760) && (
+          <T one size="small" style={{ flexShrink: 1 }}>
+            Lv {s.level}　 SB {s.small}　 BB {s.big}
+          </T>
+        )}
+        {showHand && !editingHand && (
+          <Button
+            small
+            primary
+            icon={localCards?.length ? Check : undefined}
+            label="My cards"
+            on={() => viewHand(handKey)}
+          />
+        )}
         {display && <Button small label="Invite" on={() => modal('invite')} />}
-        {liveBoard && !editingBoard && <Button small label="Board" on={() => openBoard(s.hand)} />}
-        {room && review && !room.entry && !editingBoard && auto !== r.edited && (
+        {liveBoard && !editingHand && !editingBoard && (
+          <Button small label="Board" on={() => openBoard(s.hand)} />
+        )}
+        {room && review && !editingHand && !room.entry && !editingBoard && auto !== r.edited && (
           <Button small primary label="Enter cards" on={() => choose(r.edited)} />
         )}
         {s.show && <Button small label="Winning five" on={() => modal('winners')} />}
@@ -256,19 +287,31 @@ export function Session({
       {room &&
       cards &&
       !s.result &&
-      (editingBoard || (s.stage === 4 && (room.entry || auto === r.edited))) ? (
+      (editingHand || editingBoard || (s.stage === 4 && (room.entry || auto === r.edited))) ? (
         <CardTable
           key={
-            editingBoard && !room.entry
-              ? 'street-' + s.hand
-              : r.edited + '-' + room.entry?.generation
+            editingHand
+              ? handKey
+              : editingBoard && !room.entry
+                ? 'street-' + s.hand
+                : r.edited + '-' + room.entry?.generation
           }
           room={room}
+          localCards={localCards}
+          savePrivate={
+            editingHand && handKey
+              ? (cards) => {
+                  remember(cards.length ? { key: handKey, cards } : undefined);
+                  viewHand(undefined);
+                }
+              : undefined
+          }
           send={(cmd) => {
             cards(cmd, r.edited);
             if (cmd.kind === 'street' || cmd.kind === 'board') openBoard(undefined);
           }}
           cancel={() => {
+            viewHand(undefined);
             choose(undefined);
             openBoard(undefined);
           }}

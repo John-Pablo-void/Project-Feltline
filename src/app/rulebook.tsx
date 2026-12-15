@@ -65,8 +65,20 @@ const rules: Article[] = [
   [
     'basics',
     'Automatic showdown',
-    'In a room, the host can use Board on the flop, turn and river. Scan all 3, 4 or 5 cards left to right, or pick the next card by hand. Save to share them. At showdown choose Enter cards and confirm the board. Each player can scan both hole cards together. Check the winning five before paying out. One phone uses manual showdown.',
-    'multiplayer',
+    'Tap My cards as soon as you’re dealt in. Scan your hand or pick cards by suit and rank. Save my cards keeps them on your phone for this hand. At showdown, wait for the host to confirm the board. Choose Review my cards, check your hand, then Confirm my cards to send it.',
+    'multiplayer private hole cards',
+  ],
+  [
+    'basics',
+    'Community cards',
+    'In a room the host uses Board for the flop, turn and river. Scan all 3, 4 or 5 cards, or add the next one by hand. Save to share them. At showdown choose Enter cards and confirm the board. Check the winning five before paying out. One phone uses manual showdown.',
+    'multiplayer showdown',
+  ],
+  [
+    'basics',
+    'Taking a card photo',
+    'Tap Scan, then Use camera and Take photo, or Choose photo. Include all edges and leave a small gap on a darker surface. You can turn the phone either way. Check each suggestion. A question mark means you need to fill in a card by hand.',
+    'multiplayer scanner camera',
   ],
   [
     'basics',
