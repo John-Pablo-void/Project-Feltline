@@ -1,6 +1,6 @@
 {
   "name": "feltline",
-  "version": "1.8.1",
+  "version": "1.8.2",
   "main": "expo-router/entry",
   "dependencies": {
     "@expo-google-fonts/cinzel": "^0.4.2",
@@ -67,7 +67,9 @@
     "ui": "playwright test",
     "display": "tsx scripts/display.ts",
     "card-check": "node scripts/build-card-check.cjs",
-    "test:lan": "tsx --test tests/lan.integration.ts"
+    "test:lan": "tsx --test tests/lan.integration.ts",
+    "train:overlap": "tsx scripts/train-overlap.ts",
+    "check:overlap": "tsx scripts/check-overlap.ts"
   },
   "private": true
 }

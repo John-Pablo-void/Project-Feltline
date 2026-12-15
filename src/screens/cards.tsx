@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Eye, EyeOff } from '@/components/icons';
+import { Eye, EyeOff, Spade } from '@/components/icons';
 import { Scanner } from './scanner';
 import type { Reading } from '@/engine/card-photo';
 import type { ScanMode } from '@/engine/recognize';
-import { AppState, View, Pressable, ScrollView, useWindowDimensions } from 'react-native';
+import { AppState, Platform, View, Pressable, ScrollView, useWindowDimensions } from 'react-native';
 import { Button, Tag, T, Panel, Overlay } from '@/components/ui';
 import { row, grow, useDesign, center } from '@/theme';
 import { deck, suits, holeCount, communityCount, type Show } from '@/engine/cards';
@@ -55,6 +55,116 @@ export function Faces({
     </View>
   );
 }
+// Only mount private faces (including their accessibility labels) during a hold.
+function PrivateCards({ title, cards }: { title: string; cards: (string | null)[] }) {
+  const { t, p } = useDesign();
+  const emblem = p.theme === 'Light' ? t.dark : t.gold;
+  const [held, show] = useState(false);
+  const hide = () => show(false);
+  useEffect(() => {
+    const background = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') hide();
+    });
+    const blur = Platform.OS === 'android' ? AppState.addEventListener('blur', hide) : undefined;
+    if (Platform.OS === 'web') window.addEventListener('blur', hide);
+    return () => {
+      background.remove();
+      blur?.remove();
+      if (Platform.OS === 'web') window.removeEventListener('blur', hide);
+    };
+  }, []);
+  const Icon = held ? EyeOff : Eye;
+  return (
+    <View style={[center, { gap: 5 }]}>
+      <View style={[row, { justifyContent: 'center' }]}>
+        <T bold one size="lead" style={{ flexShrink: 1 }}>
+          {title}
+        </T>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Hold to show cards"
+          accessibilityHint="Release to hide your cards."
+          // Native Pressability can activate a quick tap on release. Listen to the
+          // touch itself there. On web Pressable also handles Space and Enter.
+          onTouchStart={() => show(true)}
+          onTouchMove={({ nativeEvent: { locationX: x, locationY: y } }) => {
+            if (x < 0 || x > 46 || y < 0 || y > 46) hide();
+          }}
+          onTouchEnd={hide}
+          onTouchCancel={hide}
+          {...(Platform.OS === 'web' ? { delayPressIn: 0 } : {})}
+          onPressIn={Platform.OS === 'web' ? () => show(true) : undefined}
+          onPressOut={hide}
+          onPointerUp={hide}
+          onPointerCancel={hide}
+          onPointerLeave={hide}
+          onBlur={hide}
+          style={[
+            center,
+            {
+              width: 46,
+              height: 46,
+              borderRadius: 23,
+              borderWidth: 1,
+              backgroundColor: held ? t.gold : t.button,
+              borderColor: t.gold,
+            },
+          ]}
+        >
+          <View pointerEvents="none">
+            <Icon size={24} color={held ? t.dark : t.gold} />
+          </View>
+        </Pressable>
+      </View>
+      <View style={[row, { gap: 5, height: 45 }]}>
+        {cards.map((card, i) => (
+          <View key={i} style={[center, { width: 40 }]}>
+            {held && card ? (
+              <Faces list={[card]} bright />
+            ) : (
+              <View
+                style={[
+                  center,
+                  {
+                    width: 33,
+                    height: 43,
+                    borderRadius: 6,
+                    borderColor: t.gold,
+                    borderWidth: 1,
+                    backgroundColor: t.card,
+                  },
+                ]}
+              >
+                {held ? (
+                  <T bold>?</T>
+                ) : (
+                  <View
+                    style={[
+                      center,
+                      {
+                        width: 25,
+                        height: 35,
+                        borderRadius: 3,
+                        borderColor: t.edge,
+                        borderWidth: 1,
+                      },
+                    ]}
+                  >
+                    <Spade size={15} color={emblem} fill={emblem} />
+                  </View>
+                )}
+              </View>
+            )}
+          </View>
+        ))}
+      </View>
+      <T size="micro" color={t.muted}>
+        {held ? 'Release to hide' : 'Hold the eye to peek'}
+      </T>
+    </View>
+  );
+}
+
 export function Winners({ show, names }: { show: Show; names: string[] }) {
   return (
     <>
@@ -104,28 +214,20 @@ export function CardTable({
       hand ? (localCards ?? []) : (room.community ?? []),
     ),
     [suit, pick] = useState('s');
-  const [visible, reveal] = useState(false);
-  useEffect(() => {
-    if (!visible) return;
-    const timeout = setTimeout(() => reveal(false), 5000);
-    const sub = AppState.addEventListener('change', (state) => {
-      if (state !== 'active') reveal(false);
-    });
-    return () => {
-      clearTimeout(timeout);
-      sub.remove();
-    };
-  }, [visible]);
   const remove = (card: string) => {
     set(selected.filter((c) => c !== card));
     pick(card[1]);
   };
   const [confirm, review] = useState<number>();
   // Opening a showdown on other phones must never reveal an earlier draft automatically.
-  const [revealed, showHand] = useState(!e || !localCards?.length);
+  const [picking, setPicking] = useState(!localCards?.length);
   const conflict = selected.some((c) => board?.includes(c));
   const live = !hand && s.stage < 4;
   const count = hand ? holeCount(v) : live ? boardSize[s.stage] : communityCount(v);
+  const choose = (next: string[]) => {
+    set(next);
+    if (e && next.length === count) setPicking(false);
+  };
   const clearing = live && !!room.community?.length && !selected.length;
   const rowSizes = hand
     ? [2, 3, 4, 5].filter((n) => n <= count - selected.length)
@@ -215,31 +317,28 @@ export function CardTable({
               ))}
             </>
           )}
-          {compact && input && (
+          {e && input && !picking && (
+            <T size="small" color={t.muted}>
+              Confirm to send your hand to the host.
+            </T>
+          )}
+          {compact && input && (!e || picking) && (
             <T size="micro" color={t.muted}>
               {hint}
             </T>
           )}
           {e?.own && !input && (
             <>
-              {visible && <Faces list={e.own} />}
-              <View style={[row, { flexWrap: 'wrap', gap: 4 }]}>
-                <Button
-                  small
-                  icon={visible ? EyeOff : Eye}
-                  label={visible ? 'Hide cards' : 'Show my cards'}
-                  on={() => reveal(!visible)}
-                />
-                <Button
-                  small
-                  label="Correct cards"
-                  on={() => {
-                    reveal(false);
-                    set(e.own!);
-                    edit(true);
-                  }}
-                />
-              </View>
+              <PrivateCards title="Your cards" cards={e.own} />
+              <Button
+                small
+                label="Correct cards"
+                on={() => {
+                  set(e.own!);
+                  setPicking(true);
+                  edit(true);
+                }}
+              />
             </>
           )}
           {host && e && (
@@ -255,11 +354,25 @@ export function CardTable({
         )}
       </Panel>
       <Panel style={{ flex: 1.55, padding: 9, gap: 6 }}>
-        {input && !revealed ? (
-          <View style={[grow, center, { gap: 10 }]}>
-            <Tag>Private hand saved</Tag>
-            <Button icon={Eye} primary label="Review my cards" on={() => showHand(true)} />
-            <T size="small">Confirm your hand to send it to the host.</T>
+        {e && input && !picking ? (
+          <View style={[grow, center, { gap: compact ? 4 : 9 }]}>
+            <PrivateCards title="Confirm your cards" cards={selected} />
+            <View style={{ width: '95%', maxWidth: 350, gap: 4 }}>
+              {conflict || selected.length !== count ? (
+                <T size="small" color={t.danger}>
+                  {conflict
+                    ? 'A card is on the board. Edit your hand.'
+                    : 'Finish entering your hand.'}
+                </T>
+              ) : null}
+              <Button
+                primary
+                label="Confirm cards"
+                disabled={conflict || selected.length !== count}
+                on={submit}
+              />
+              <Button small plain label="Edit cards" on={() => setPicking(true)} />
+            </View>
           </View>
         ) : input ? (
           <>
@@ -305,7 +418,7 @@ export function CardTable({
                             }}
                             disabled={blocked || (!picked && selected.length === count)}
                             onPress={() =>
-                              set(picked ? selected.filter((x) => x !== c) : [...selected, c])
+                              choose(picked ? selected.filter((x) => x !== c) : [...selected, c])
                             }
                             style={{
                               ...center,
@@ -361,12 +474,12 @@ export function CardTable({
                         ? 'Clear board'
                         : 'Save ' + streets[s.stage].toLowerCase()
                       : e
-                        ? 'Confirm my cards'
+                        ? 'Review cards'
                         : count
                           ? 'Confirm board'
                           : 'Request hands'
                 }
-                on={submit}
+                on={e ? () => setPicking(false) : submit}
               />
             </View>
           </>
@@ -407,34 +520,38 @@ export function CardTable({
       )}
       {reading && (
         <Overlay>
-          <Tag>
-            {reading.cards.length === 1
-              ? 'Check card · ' + nameOf(candidate[0])
-              : hand
-                ? 'Check your cards'
-                : 'Check the ' + ['', '', '', 'flop', 'turn', 'river'][reading.cards.length]}
-          </Tag>
-          <View style={[row, { gap: 6 }]}>
-            {reading.cards.map((card, i) =>
-              card ? (
-                <Faces key={i} list={[card]} bright={additions.includes(card)} />
-              ) : (
-                <View
-                  key={i}
-                  style={{
-                    ...center,
-                    borderRadius: 6,
-                    borderColor: t.edge,
-                    borderWidth: 1,
-                    width: 34,
-                    height: 39,
-                  }}
-                >
-                  <T bold>?</T>
-                </View>
-              ),
-            )}
-          </View>
+          {hand ? (
+            <PrivateCards title="Check your cards" cards={reading.cards} />
+          ) : (
+            <>
+              <Tag>
+                {reading.cards.length === 1
+                  ? 'Check card · ' + nameOf(candidate[0])
+                  : 'Check the ' + ['', '', '', 'flop', 'turn', 'river'][reading.cards.length]}
+              </Tag>
+              <View style={[row, { gap: 6 }]}>
+                {reading.cards.map((card, i) =>
+                  card ? (
+                    <Faces key={i} list={[card]} bright={additions.includes(card)} />
+                  ) : (
+                    <View
+                      key={i}
+                      style={{
+                        ...center,
+                        borderRadius: 6,
+                        borderColor: t.edge,
+                        borderWidth: 1,
+                        width: 34,
+                        height: 39,
+                      }}
+                    >
+                      <T bold>?</T>
+                    </View>
+                  ),
+                )}
+              </View>
+            </>
+          )}
           {!!reading.single.length && (
             <T size="small" color={t.gold}>
               {reading.cards.length === 1
@@ -469,7 +586,7 @@ export function CardTable({
               primary
               disabled={!!problem}
               on={() => {
-                set([...selected, ...additions]);
+                choose([...selected, ...additions]);
                 if (reading.cards.length > 1) setScanCount(0);
                 suggest(undefined);
               }}

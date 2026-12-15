@@ -120,8 +120,9 @@ export function Scanner({
         ' cards'
       : 'Card reader · Beta';
   const guide = many
-    ? (count === 2 ? 'Show both cards.' : 'Show all ' + count + ' cards.') +
-      ' Any rotation is fine. Leave a small gap on a darker surface.'
+    ? count === 2
+      ? 'Fan your cards or lay them apart. Show a rank and suit on each card.'
+      : 'Show all ' + count + ' cards. Any rotation is fine. Leave a small gap on a darker surface.'
     : whole
       ? 'Show one whole card at any rotation. Both opposite corners help verify the result.'
       : 'Move close enough to show just one rank and its suit. Any rotation works.';
@@ -237,7 +238,17 @@ export function Scanner({
                       {
                         height: '100%',
                         transform: [
-                          { rotate: (many ? (i - (count - 1) / 2) * 3 : whole ? -9 : 0) + 'deg' },
+                          { translateX: count === 2 ? (0.5 - i) * frameW * 0.28 : 0 },
+                          {
+                            rotate:
+                              (count === 2
+                                ? (i - 0.5) * 22
+                                : many
+                                  ? (i - (count - 1) / 2) * 3
+                                  : whole
+                                    ? -9
+                                    : 0) + 'deg',
+                          },
                         ],
                       },
                     ]}

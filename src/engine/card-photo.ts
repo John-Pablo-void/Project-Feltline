@@ -1,4 +1,5 @@
 import { indexPatch, paper, turn, type Quad } from './card-geometry';
+import { readFan } from './card-fan';
 import { readRow } from './card-row';
 import { assert } from './model';
 import { recognize, type CardImage } from './recognize';
@@ -120,6 +121,15 @@ export function readPhoto(image: CardImage, count: number): Reading {
     const cards = count === 1 ? [recognize(image, 'whole')] : readRow(image, count);
     return { cards, single: [] };
   } catch {
+    if (count === 2 && !best?.cards.every(Boolean)) {
+      const pair = readFan(image);
+      if (pair && (!best || best.cards.every((c) => !c || pair.cards.includes(c))))
+        return check(pair);
+      if (!best)
+        throw Error(
+          'Fan the cards so one complete rank and suit on each is visible, or enter them by hand.',
+        );
+    }
     if (best) return check(best);
     if (found !== count)
       throw Error(

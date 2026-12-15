@@ -1,10 +1,10 @@
 # Project Feltline
 
-**[Download FELTLINE 1.8.1 for Android (APK, 44 MiB)](https://github.com/John-Pablo-void/Project-Feltline/raw/refs/heads/android-apk/FELTLINE-1.8.1-arm64.apk)** · [Release notes and checksum](https://github.com/John-Pablo-void/Project-Feltline/releases/tag/v1.8.1-preview)
+**[Download FELTLINE 1.8.2 for Android (APK, 44 MiB)](https://github.com/John-Pablo-void/Project-Feltline/raw/refs/heads/android-apk/FELTLINE-1.8.2-arm64.apk)** · [Release notes and checksum](https://github.com/John-Pablo-void/Project-Feltline/releases/tag/v1.8.2-preview)
 
-This preview requires Android 7.0 or later on a 64-bit ARM phone. If the download does not start, [open the APK file page](https://github.com/John-Pablo-void/Project-Feltline/blob/android-apk/FELTLINE-1.8.1-arm64.apk) and select **Download raw file**.
+This preview requires Android 7.0 or later on a 64-bit ARM phone. If the download does not start, [open the APK file page](https://github.com/John-Pablo-void/Project-Feltline/blob/android-apk/FELTLINE-1.8.2-arm64.apk) and select **Download raw file**.
 
-**Install over FELTLINE Preview 1.8.0** to keep your games and settings. If you have 1.7.0 or earlier, keep that app installed. Android stores its data separately from Preview. To copy an individual game, open **History → Backup** in the old app and save the JSON file. In Preview use **Saved Games → Import game**. Personal profiles and settings stay in the original app.
+**Install over FELTLINE Preview 1.8.0 or 1.8.1** to keep your games and settings. If you have 1.7.0 or earlier, keep that app installed. Android stores its data separately from Preview. To copy an individual game, open **History → Backup** in the old app and save the JSON file. In Preview use **Saved Games → Import game**. Personal profiles and settings stay in the original app.
 
 FELTLINE manages physical poker games with fictional chips, offline in landscape. The room protocol and save format are unchanged. Give every player the latest preview for private entry during play. See the [roadmap](ROADMAP.md) and [verification log](DEVELOPMENT.md).
 
@@ -65,7 +65,9 @@ A draft lives in memory for the current hand. It disappears when you fold, leave
 
 ### Take a photo or pick cards by hand
 
-Select **Scan → Use camera → Take photo** or **Scan → Choose photo** for a JPEG or PNG of up to 16 MB. Photos are processed locally. Keep all edges visible and leave a small gap on a contrasting surface. Landscape, portrait, diagonal and upside-down shots work. The reader corrects perspective, but severe foreshortening, glare, blur, overlap and unusual lettering can obscure a rank or suit. Move closer if the indices are tiny.
+Select **Scan → Use camera → Take photo** or **Scan → Choose photo** for a JPEG or PNG of up to 16 MB. Photos are processed locally. You can turn the phone either way. Move closer if the print is tiny and avoid glare.
+
+**Two hole cards** can overlap. Fan them out so you can see a complete rank and suit together on each card. Hold the eye to check the suggestion. Release to hide it. If a corner is covered, move the front card a little or enter the pair by hand. For three or more cards, leave a small gap and keep all edges visible on a contrasting surface.
 
 | Cards | How to enter them |
 | --- | --- |
@@ -82,9 +84,11 @@ A later full-board photo must contain the previously selected cards, even when t
 ### Automatic showdown in rooms
 
 1. The host taps **Enter cards**, completes or checks the community cards and taps **Confirm board**. Draw uses **Request hands** instead.
-2. Each remaining player, including the host, taps **Review my cards** for a saved hand, or enters their hand now. Replace any card that conflicts with the board. Tap **Confirm my cards** to send the hand to the host.
+2. Each remaining player, including the host, can use a saved hand or enter their cards now. On **Confirm your cards**, hold the eye to peek and release to hide. Choose **Edit cards** to finish or replace a card. Tap **Confirm cards** to send the hand to the host. You can still use **Correct cards** before the host pays out.
 3. The host checks the winning five and the allocation for each pot. Kickers decide close hands. Only exact ties split, with odd chips awarded clockwise after the dealer. Confirm **Review awards → Distribute**.
 4. To clear entries, use **Reset board and hands**. For a disconnected player or disputed hand select **Manual showdown**. One-phone play keeps manual showdown.
+
+![Cards hidden in Dark and revealed while holding the eye in Mirage](docs/confirm-1.8.2.png)
 
 The host needs the confirmed hands in memory to compare them. Use a host you trust. Spectators receive public board cards. The host saves the final board and winning combinations with an evaluated award. Losing private cards and photos stay out of the game history.
 
@@ -194,7 +198,9 @@ npm run ui
 npx expo export --platform android --platform ios --output-dir dist-native
 ```
 
-Run `npm run card-check` to build the standalone checker at `dist/card-check.html`. The card-reader regression tests render synthetic JPEGs with DejaVu Sans, DejaVu Serif, Liberation Sans and Liberation Serif. Additional condensed rank masks and deck tests use [Letele Motebang’s CC0 playing cards](https://github.com/letele/playing-cards) as a development dependency. Install these fonts to reproduce the Linux font coverage. On a modified reader, run `npm run ui -- tests/recognition.spec.ts tests/photo.spec.ts tests/rows.spec.ts tests/card-check.spec.ts`. After changing the built-in reference shapes, use `CHROMIUM=/usr/bin/chromium node scripts/card-templates.cjs` to regenerate the occupancy masks and rerun the tests.
+Run `npm run card-check` to build the standalone checker at `dist/card-check.html`. The card-reader regression tests render synthetic JPEGs with DejaVu Sans, DejaVu Serif, Liberation Sans and Liberation Serif. Additional condensed rank masks and deck tests use [Letele Motebang’s CC0 playing cards](https://github.com/letele/playing-cards) as a development dependency. Install these fonts to reproduce the Linux font coverage. On a modified reader, run `npm run ui -- tests/recognition.spec.ts tests/photo.spec.ts tests/overlap.spec.ts tests/rows.spec.ts tests/card-check.spec.ts`. After changing the built-in reference shapes, use `CHROMIUM=/usr/bin/chromium node scripts/card-templates.cjs` to regenerate the occupancy masks and rerun the tests.
+
+Run `npm run train:overlap` to fit the two-card classifier on 416 synthetic JPEGs. This rewrites `src/engine/overlap-model.json`. Run `npm run check:overlap` for a separate sweep of 208 rotated pair photos. Both commands use Playwright Chromium and accept the same `CHROMIUM` override as the browser tests. The training scripts use generated graphics and the CC0 deck. The app runs offline using the saved coefficients.
 
 The LAN integration test needs a JDK with java and javac on PATH and TCP port 42839 free on loopback. It runs the Android Java socket implementation with the same TypeScript protocol as the app. The browser tests use Python 3 to serve dist/ on 127.0.0.1 port 4076. With Chromium already installed use `CHROMIUM=/usr/bin/chromium npm run ui` instead of downloading a browser. Regenerate dist/ after source changes. The UI tests cover drag and tap behaviour, keypad and confirmation orientation, action label rotation, player statistics, pot stacks, results, side pots, history, restart, preferences, archive operations and landscape viewports. Simulated edge padding exercises constrained layouts. It does not emulate OS insets or system gestures. Native bundle export checks Metro and Hermes compilation only. See [DEVELOPMENT.md](DEVELOPMENT.md) for the run log.
 
@@ -213,7 +219,7 @@ Run init once to link the project. The preview profile explicitly requests an in
 
 ### Install on your phone
 
-The supplied **FELTLINE-1.8.1-arm64.apk** uses Android package `com.johnpablovoid.feltline.preview`, version code 12 and the same preview certificate as 1.8.0. See DEVELOPMENT.md for the file and certificate digests.
+The supplied **FELTLINE-1.8.2-arm64.apk** uses Android package `com.johnpablovoid.feltline.preview`, version code 13 and the same preview certificate as 1.8.0 and 1.8.1. See DEVELOPMENT.md for the file and certificate digests.
 
 1. Use the download link above on your phone, or copy the APK to Downloads. Verify that you trust its source and signature.
 2. Open it from Files. If Android asks, grant that particular app permission to install unknown apps. Tap **Install**, then revoke the temporary permission.

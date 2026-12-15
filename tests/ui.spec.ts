@@ -1014,14 +1014,15 @@ test('private card submission, central display, payout, manual fallback and hist
     '7 of diamonds',
     '♥ Hearts',
     'Q of hearts',
-    'Confirm my cards',
+    'Confirm cards',
   );
   await expect(g.getByText('7♦', { exact: true })).toHaveCount(0);
-  await click(g, 'Show my cards');
+  await g.getByRole('button', { name: 'Hold to show cards' }).hover();
+  await g.mouse.down();
   await expect(g.getByText('7♦', { exact: true })).toBeVisible();
-  await click(g, 'Hide cards');
+  await g.mouse.up();
   await expect(g.getByText('7♦', { exact: true })).toHaveCount(0);
-  await click(h, 'Q of spades', '10 of spades', 'Confirm my cards');
+  await click(h, 'Q of spades', '10 of spades', 'Confirm cards');
   await expect(h.getByText('Main · Rose · Royal Flush', { exact: true })).toBeVisible();
   await click(h, 'Review awards', 'Distribute');
   await expect(g.getByTestId('moment-win')).toContainText('Rose won!');

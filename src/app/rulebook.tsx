@@ -65,7 +65,7 @@ const rules: Article[] = [
   [
     'basics',
     'Automatic showdown',
-    'Tap My cards as soon as you’re dealt in. Scan your hand or pick cards by suit and rank. Save my cards keeps them on your phone for this hand. At showdown, wait for the host to confirm the board. Choose Review my cards, check your hand, then Confirm my cards to send it.',
+    'Tap My cards as soon as you’re dealt in. Scan your hand or pick cards by suit and rank. Save my cards keeps them on your phone for this hand. At showdown, wait for the host to confirm the board. Hold the eye to check your cards and release to hide them. Use Edit cards to fix a mistake. Tap Confirm cards to send them to the host.',
     'multiplayer private hole cards',
   ],
   [
@@ -77,7 +77,7 @@ const rules: Article[] = [
   [
     'basics',
     'Taking a card photo',
-    'Tap Scan, then Use camera and Take photo, or Choose photo. Include all edges and leave a small gap on a darker surface. You can turn the phone either way. Check each suggestion. A question mark means you need to fill in a card by hand.',
+    'Tap Scan, then Use camera and Take photo, or Choose photo. For two hole cards, fan them out with a rank and suit visible on each. For longer rows, include all edges and leave a small gap on a darker surface. You can turn the phone either way. Check each suggestion. A question mark means you need to fill in a card by hand.',
     'multiplayer scanner camera',
   ],
   [

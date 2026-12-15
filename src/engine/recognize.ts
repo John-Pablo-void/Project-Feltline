@@ -46,7 +46,7 @@ function inkMask({ width: w, height: h, data }: CardImage) {
 type Mark = { left: number; right: number; top: number; bottom: number; points: Int32Array };
 // Flood fill instead of treating every row of dark pixels as a letter. Keep
 // narrow spade tips, discard isolated dust and never match a clipped symbol.
-function components(mask: Uint8Array, w: number, h: number) {
+function components(mask: Uint8Array, w: number, h: number, minInk = Math.max(14, w * h * 0.001)) {
   const queue = new Int32Array(mask.length);
   const marks: Mark[] = [];
   for (let i = 0; i < mask.length; i++) {
@@ -80,7 +80,7 @@ function components(mask: Uint8Array, w: number, h: number) {
       top === 0 ||
       right === w - 1 ||
       bottom === h - 1 ||
-      n < Math.max(14, w * h * 0.001) ||
+      n < minInk ||
       bottom - top < 6
     ) {
       for (let pos = 0; pos < n; pos++) mask[queue[pos]] = 0;
@@ -148,7 +148,14 @@ function sample(m: Mark, w: number, h: number, mask: Uint8Array, angle: number) 
   return cells;
 }
 
-function readPair(image: CardImage, mask: Uint8Array, rank: Mark, suit: Mark, free = false) {
+function readPair(
+  image: CardImage,
+  mask: Uint8Array,
+  rank: Mark,
+  suit: Mark,
+  mode: 'upright' | 'loose' | 'fan' = 'upright',
+) {
+  const free = mode !== 'upright';
   const { width: w, height: h, data } = image;
   const dx = (rank.left + rank.right - suit.left - suit.right) / 2;
   const dy = (suit.top + suit.bottom - rank.top - rank.bottom) / 2;
@@ -173,7 +180,10 @@ function readPair(image: CardImage, mask: Uint8Array, rank: Mark, suit: Mark, fr
       .filter((v) => choices.includes(v.key))
       .map((ref) => ({ ...ref, score: Infinity }));
     const angles = [angle, angle - 0.07, angle + 0.07];
-    if (Math.abs(angle) < 0.2) angles.push(0);
+    // On a rotated card a wide serif or an off-centre J moves the centre
+    // of the bounding box away from the true rank/suit axis.
+    if (mode === 'fan') angles.push(angle - 0.15, angle + 0.15);
+    else if (Math.abs(angle) < 0.2) angles.push(0);
     for (const a of angles) {
       const cells = sample(mark, w, h, mask, a);
       for (const ref of choicesByScore)
@@ -186,21 +196,28 @@ function readPair(image: CardImage, mask: Uint8Array, rank: Mark, suit: Mark, fr
           // A spade widens continuously from its tip. A club has a round
           // top lobe. Compare their ink widths above the shared stem
           // so a small lateral shift from camera resampling is harmless.
-          if (choices === 'cs') {
+          if (ref.key === 'c' || ref.key === 's') {
             for (let y = 0; y < 7; y++) {
               let widthDiff = 0;
               for (let i = y * 14; i < (y + 1) * 14; i++) widthDiff += cells[i] - template[i];
-              diff += 0.5 * widthDiff * widthDiff;
+              diff += (mode === 'fan' ? 0.18 : 0.5) * widthDiff * widthDiff;
             }
           }
+          // At low resolution a broken spade stem can resemble a diamond.
+          // Require a close template fit before accepting a black red-suit mark.
+          if (choices === 'cshd' && 'hd'.includes(ref.key)) diff += diff < 20 ? 6 : 36;
           ref.score = Math.min(ref.score, diff);
         }
     }
     const [best, other] = choicesByScore.sort((a, b) => a.score - b.score);
-    assert(best.score < 58 && other.score - best.score >= 4, unsure);
-    return best.key;
+    const margin = other.score - best.score;
+    if (mode !== 'fan') assert(best.score < 58 && margin >= 4, unsure);
+    return { key: best.key, cost: best.score, margin };
   }
-  return match(rank, values) + match(suit, red > 0.45 ? 'hd' : 'cs');
+  const r = match(rank, values);
+  // A monochrome deck can have black diamonds and hearts.
+  const s = match(suit, red > 0.45 ? 'hd' : mode === 'fan' ? 'cshd' : 'cs');
+  return { card: r.key + s.key, angle, gap, r, s };
 }
 
 function readCorner(image: CardImage) {
@@ -226,7 +243,7 @@ function readCorner(image: CardImage) {
     assert(b.top - a.top < (a.bottom - a.top) * 0.65 && b.bottom > a.top, retry);
   }
   const rank = marks.length === 2 ? join(marks[0], marks[1]) : marks[0];
-  const result = readPair(image, mask, rank, suit);
+  const result = readPair(image, mask, rank, suit).card;
   assert(marks.length === 1 || result[0] === 'T', unsure);
   return result;
 }
@@ -247,7 +264,7 @@ export function readLooseCorner(image: CardImage) {
       const parts = marks.filter((m) => m !== suit);
       const rank = parts.length === 2 ? join(parts[0], parts[1]) : parts[0];
       try {
-        const card = readPair(image, mask, rank, suit, true);
+        const card = readPair(image, mask, rank, suit, 'loose').card;
         if (parts.length === 1 || card[0] === 'T') possible.add(card);
       } catch {
         // The opposite orientation is still a candidate.
@@ -306,4 +323,86 @@ export function recognize(image: CardImage, mode: ScanMode = 'corner') {
   }
   assert(top === bottom, 'The two corners disagree. Check the card or try Corner.');
   return top;
+}
+
+// A fan can have a single paper outline. Search for nearby rank/suit marks,
+// fitting each possible index in its own coordinate system. Never attempt to
+// reconstruct a covered symbol. Cap the work on textured or cluttered frames.
+export function indexCandidates(image: CardImage) {
+  const { width: w, height: h } = image;
+  const mask = inkMask(image);
+  const span = (m: Mark) => Math.max(m.right - m.left, m.bottom - m.top) + 1;
+  const x = (m: Mark) => (m.left + m.right) / 2;
+  const y = (m: Mark) => (m.top + m.bottom) / 2;
+  const dist = (a: Mark, b: Mark) => Math.hypot(x(a) - x(b), y(a) - y(b));
+  const size = Math.min(w, h);
+  const marks = components(mask, w, h, Math.max(14, w * h * 0.000025)).filter(
+    (m) => span(m) > size * 0.012 && span(m) < size * 0.24 && m.points.length > span(m) ** 2 * 0.08,
+  );
+  const candidates: {
+    card: string;
+    x: number;
+    y: number;
+    angle: number;
+    gap: number;
+    features: number[];
+  }[] = [];
+  if (marks.length > 100) return candidates;
+  let budget = 180;
+  function consider(rank: Mark, suit: Mark, ten: boolean) {
+    const rh = span(rank),
+      sh = span(suit);
+    const scale = dist(rank, suit) / rh;
+    if (scale < 0.66 || scale > 1.85 || sh > rh * 1.35 || sh < rh * 0.38) return;
+    if (--budget < 0) return;
+    try {
+      const { r, s, card, angle, gap } = readPair(image, mask, rank, suit, 'fan');
+      if (ten && r.key !== 'T') return;
+      candidates.push({
+        card,
+        angle,
+        gap,
+        x: x(rank),
+        y: y(rank),
+        features: [
+          r.cost,
+          s.cost,
+          Math.min(40, r.margin),
+          Math.min(40, s.margin),
+          Math.abs(scale - 1.13),
+          Math.abs(sh / rh - 0.81),
+          rank.points.length / (rh * rh),
+          suit.points.length / (sh * sh),
+        ],
+      });
+    } catch {
+      // Different ink colours or incompatible marks.
+    }
+  }
+  for (const a of marks) {
+    for (const b of marks) {
+      if (a === b) continue;
+      if (budget <= 0) return [];
+      consider(a, b, false);
+      // A printed 10 is often two separate strokes side by side. The
+      // rank-to-suit direction must be perpendicular to the line of digits.
+      const d = dist(a, b);
+      if (
+        x(a) > x(b) ||
+        (x(a) === x(b) && y(a) >= y(b)) ||
+        d > span(a) * 0.95 ||
+        d < span(a) * 0.22 ||
+        span(b) / span(a) < 0.6 ||
+        span(b) / span(a) > 1.65
+      )
+        continue;
+      const both = join(a, b);
+      for (const suit of marks) {
+        if (suit === a || suit === b) continue;
+        const dot = (x(a) - x(b)) * (x(suit) - x(both)) + (y(a) - y(b)) * (y(suit) - y(both));
+        if (Math.abs(dot) < 0.34 * d * dist(suit, both)) consider(both, suit, true);
+      }
+    }
+  }
+  return candidates;
 }

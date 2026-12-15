@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { fanPhoto } from '../scripts/fan-deck';
 import { decode } from 'jpeg-js';
 import { readRow } from '../src/engine/card-row';
 import { deck } from '../src/engine/cards';
@@ -137,13 +138,25 @@ test('host scans 3, 4 and 5, then each phone scans two private cards', async ({
   await scan(g, ['As', 'Qh']);
   await expect(g.getByText(/Duplicate card/)).toBeVisible();
   await tap(g, 'Scan again');
-  await scan(g, ['7d', 'Qh']);
+  const { jpeg } = await fanPhoto(g, ['7d', 'Qh'], 35, 29, 'sans');
+  const file = g.waitForEvent('filechooser');
+  await tap(g, 'Choose photo');
+  await (
+    await file
+  ).setFiles({ name: 'hand.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(jpeg, 'base64') });
+  await expect(g.getByText(/Only one corner/)).toBeVisible();
+  await expect(g.getByText('7♦', { exact: true })).toHaveCount(0);
+  await g.getByRole('button', { name: 'Hold to show cards' }).hover();
+  await g.mouse.down();
+  await expect(g.getByText('7♦', { exact: true })).toBeVisible();
+  await g.mouse.up();
+  await expect(g.getByText('7♦', { exact: true })).toHaveCount(0);
   await tap(g, 'Add 2 cards');
   await expect(h.getByText('7♦', { exact: true })).toHaveCount(0);
-  await tap(g, 'Confirm my cards');
+  await tap(g, 'Confirm cards');
   await tap(h, 'Scan');
   await scan(h, ['Qs', 'Ts']);
-  await tap(h, 'Add 2 cards', 'Confirm my cards');
+  await tap(h, 'Add 2 cards', 'Confirm cards');
   await expect(h.getByText('Main · Rose · Royal Flush', { exact: true })).toBeVisible();
   await tap(h, 'Review awards', 'Distribute');
   await expect(g.getByTestId('moment-win')).toContainText('Rose won!');
@@ -237,16 +250,77 @@ test('private cards from the deal survive bets without being sent or shown until
   await tap(g, 'Back to table');
   for (let i = 0; i < 3; i++) await next(h, g);
   await tap(h, 'Enter cards', '♥ Hearts', '8 of hearts', '♣ Clubs', '2 of clubs', 'Confirm board');
-  await expect(g.getByRole('button', { name: 'Review my cards' })).toBeVisible();
+  await expect(g.getByText('Confirm your cards')).toBeVisible();
   await expect(g.getByText('7♦', { exact: true })).toHaveCount(0);
-  await tap(h, 'Review my cards');
-  await expect(h.getByLabel('Remove Q of spades')).toBeVisible();
-  await tap(h, 'Confirm my cards');
+  const eye = h.getByRole('button', { name: 'Hold to show cards' });
+  const queen = h.getByLabel('Q of spades', { exact: true });
+  await expect(queen).toHaveCount(0);
+  await expect(h.getByRole('button', { name: 'Confirm cards' })).toBeInViewport({ ratio: 1 });
+  await eye.hover();
+  await h.mouse.down();
+  await expect(queen).toBeVisible();
+  await expect(g.getByText('Q♠', { exact: true })).toHaveCount(0);
+  await h.mouse.up();
+  await expect(queen).toHaveCount(0);
+  await h.mouse.down();
+  await expect(queen).toBeVisible();
+  await h.mouse.move(5, 5);
+  await expect(queen).toHaveCount(0);
+  await h.mouse.up();
+  await eye.hover();
+  await h.mouse.down();
+  await expect(queen).toBeVisible();
+  await h.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await expect(queen).toHaveCount(0);
+  await h.mouse.up();
+  await eye.focus();
+  await h.keyboard.down('Space');
+  await expect(queen).toBeVisible();
+  await h.keyboard.up('Space');
+  await expect(queen).toHaveCount(0);
+  await tap(h, 'Edit cards', 'Remove Q of spades', 'Q of spades');
+  await expect(queen).toHaveCount(0);
+  await tap(h, 'Confirm cards');
   await expect(h.getByRole('button', { name: 'Review awards' })).toHaveCount(0);
-  await tap(g, 'Review my cards', 'Confirm my cards');
+  await tap(h, 'Correct cards', 'Review cards', 'Confirm cards');
+  await tap(g, 'Confirm cards');
   await tap(h, 'Review awards', 'Distribute', 'Next hand', 'My cards');
   await expect(h.getByLabel('Remove Q of spades')).toHaveCount(0);
   await expect(h.getByRole('button', { name: 'Save my cards' })).toBeDisabled();
+});
+
+test('partial and conflicting drafts remain hidden and must be fixed before confirming', async ({
+  page: h,
+  context,
+}) => {
+  const g = await context.newPage();
+  await deal(h, g);
+  await g.setViewportSize({ width: 568, height: 320 });
+  await tap(h, 'My cards', 'Q of spades', 'Save my cards', 'Call 5');
+  await tap(g, 'My cards', 'J of spades', '9 of spades', 'Save my cards', 'Check');
+  for (let i = 0; i < 3; i++) await next(h, g);
+  await tap(
+    h,
+    'Enter cards',
+    'A of spades',
+    'K of spades',
+    'J of spades',
+    '♥ Hearts',
+    '8 of hearts',
+    '♣ Clubs',
+    '2 of clubs',
+    'Confirm board',
+  );
+  for (const p of [h, g]) {
+    const confirm = p.getByRole('button', { name: 'Confirm cards' });
+    await expect(confirm).toBeDisabled();
+    await expect(confirm).toBeInViewport({ ratio: 1 });
+  }
+  await expect(g.getByText('9♠', { exact: true })).toHaveCount(0);
+  await expect(h.getByText('Q♠', { exact: true })).toHaveCount(0);
+  await tap(g, 'Edit cards', 'Remove J of spades', '8 of spades', 'Confirm cards');
+  await tap(h, 'Edit cards', '10 of spades', 'Confirm cards');
+  await expect(h.getByRole('button', { name: 'Review awards' })).toBeVisible();
 });
 
 test('a later public card that conflicts with a private draft requires correction', async ({

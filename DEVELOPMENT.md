@@ -1,5 +1,19 @@
 # Feltline development log
 
+## 1.8.2 · Private confirmation and overlapping cards
+
+- A saved hand opens face down at showdown. The picker switches to the same review when the last private card is added. Only **Confirm cards** sends the hand. **Edit cards** returns to the picker. Saved partial hands and board conflicts require correction. No room or save schema changes.
+- The eye reveals private faces and their accessibility labels during a hold, including during scan review and after submission. Release, drag-off, cancellation, app background and loss of focus hide them. Manual editing intentionally displays the cards. [See the Dark and Mirage examples](docs/confirm-1.8.2.png).
+- When outline and row recognition cannot complete a pair, the scanner looks for neighbouring rank and suit marks at independent rotations. It tries separate and joined digits, ranks candidates using a local logistic classifier and checks whether the indices could belong to separate cards. Two matching opposite corners count once. Single-corner suggestions carry a warning. A covered rank or suit may need a clearer picture or manual input.
+- Training used 416 synthetic JPEG fans with rotated cards, variable overlap, changing size, backgrounds, compression and four render styles, including the CC0 deck. Labels came from the render geometry. The final training set contained 1,236 correct and 2,419 incorrect candidate matches. Only eight weights and an intercept ship in the app. No user photos were used for training.
+- The separate 208-image regression sweep used new poses and pairings with the same four render styles. The reader returned both cards correctly on 204 and required another scan or manual completion on four illustrated cards. No incorrect suggestions appeared in this sweep. Synthetic results do not measure performance on physical decks. Check actual phone cameras, shiny finishes, very small indices and partial occlusion before relying on the reader.
+
+### Verification on 2026-12-15
+
+- TypeScript, ESLint, 57 Node tests, the encrypted Android TCP integration test and all 50 Playwright tests passed. Scenarios include photographing a fan in a multiplayer room, private scan review, board conflicts, partial hands, a third card, missing or duplicate cards and correcting a submitted hand. Additional 568 × 320 browser touch simulations verified release and cancellation in Casino and Light. Physical device tests are still open.
+- Exported web and iOS bundles. Android Gradle assembled the ARM64 release. Verified all 71 app sources against the bundle map and matched the packaged Hermes bytecode and 1,282 non-signature entries to the build. Verified 16 KiB alignment, ZIP integrity and v2 and v3 signatures. Preview version code 13 retains the package and certificate from codes 11 and 12. Installing the upgrade on a phone remains untested.
+- `FELTLINE-1.8.2-arm64.apk` is 46,352,066 bytes. SHA-256 is `415b1f7efae7a935e90ae818af135087b13a8652794ee2d40b752c8fcff2cf82`.
+
 ## 1.8.1 · Add cards while waiting
 
 - Multiplayer players can open the private hand editor from the bottom row while another connected player acts. The shortcut changes from **Add my cards** to **Finish adding cards** for a partial hand and hides at the variant’s hole-card count. It uses the existing local draft and confirmation flow. Saves and room messages are unchanged.
