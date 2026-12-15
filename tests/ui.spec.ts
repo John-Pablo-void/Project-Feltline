@@ -944,6 +944,7 @@ test('private card submission, central display, payout, manual fallback and hist
   await click(h, 'Start game', 'Call 5');
   await click(g, 'Check');
   await expect(tv.getByRole('button', { name: 'My cards', exact: true })).toHaveCount(0);
+  await expect(tv.getByRole('button', { name: 'Add my cards', exact: true })).toHaveCount(0);
   await expect(tv.getByRole('button', { name: 'Board', exact: true })).toHaveCount(0);
   for (let i = 0; i < 3; i++) {
     await click(g, 'Check');

@@ -1,4 +1,5 @@
 import { Timer, Changes, NextDeal, ScheduleDetails } from './competition';
+import { holeCount } from '@/engine/cards';
 import { isDraw, stageName } from '@/engine/schedule';
 import { people, disk } from '@/storage/preferences';
 import { tableReport } from '@/storage/statistics';
@@ -8,7 +9,7 @@ import { Invite } from './invite';
 import { useCallback, useEffect, useState, useRef } from 'react';
 import { View, ScrollView, Pressable, BackHandler, useWindowDimensions } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
-import { Menu, Undo2, Redo2, Check, Coins, ChartColumn } from '@/components/icons';
+import { Menu, Undo2, Redo2, Check, Coins, ChartColumn, PlusCircle } from '@/components/icons';
 import { selectionAsync, notificationAsync, NotificationFeedbackType } from 'expo-haptics';
 import { useAudioPlayer } from 'expo-audio';
 import { seatAngle } from '@/components/table-layout';
@@ -235,8 +236,16 @@ export function Session({
     if (boardHand !== undefined && !editingBoard) openBoard(undefined);
   }, [boardHand, editingBoard]);
   const showHand = !!handKey && !room?.entry && !editingBoard && (!review || auto !== r.edited);
+  const openMyCards = () => viewHand(handKey);
   const champion = !!s.result && s.players.filter((q) => q.stack).length === 1;
   const who = s.players[s.actor];
+  const suggestCards =
+    showHand &&
+    !mine &&
+    !sending &&
+    who &&
+    room?.connected[s.actor] &&
+    (localCards?.length ?? 0) < holeCount(s.rules.variant);
   const angle = !room && p.facePlayer && who ? seatAngle(s.seats, s.actor, s.sides) : undefined;
   return (
     <Surface style={{ padding: 8, gap: 5 }}>
@@ -270,7 +279,7 @@ export function Session({
             primary
             icon={localCards?.length ? Check : undefined}
             label="My cards"
-            on={() => viewHand(handKey)}
+            on={openMyCards}
           />
         )}
         {display && <Button small label="Invite" on={() => modal('invite')} />}
@@ -353,8 +362,13 @@ export function Session({
               />
             </View>
           ) : room && (s.result || sending || (who ? !mine : guest)) ? (
-            <View style={{ minHeight: 46, justifyContent: 'center', alignItems: 'center' }}>
-              <T one bold color={who && !room.connected[s.actor] ? t.danger : t.gold}>
+            <View style={[row, { minHeight: 46, justifyContent: 'center' }]}>
+              <T
+                one
+                bold
+                style={{ flexShrink: 1 }}
+                color={who && !room.connected[s.actor] ? t.danger : t.gold}
+              >
                 {sending
                   ? 'Sending move…'
                   : s.result
@@ -369,6 +383,18 @@ export function Session({
                         ? 'Host is choosing winners'
                         : 'Waiting for the host to reveal'}
               </T>
+              {suggestCards && (
+                <>
+                  <View style={{ width: 1, height: 16, backgroundColor: t.edge }} />
+                  <Button
+                    small
+                    plain
+                    icon={PlusCircle}
+                    label={localCards?.length ? 'Finish adding cards' : 'Add my cards'}
+                    on={openMyCards}
+                  />
+                </>
+              )}
             </View>
           ) : (
             <Bar s={s} angle={angle} act={perform} keypad={() => show('key')} />

@@ -1,10 +1,10 @@
 # Project Feltline
 
-**[Download FELTLINE 1.8.0 for Android (APK, 44 MiB)](https://github.com/John-Pablo-void/Project-Feltline/raw/refs/heads/android-apk/FELTLINE-1.8.0-arm64.apk)** · [Release notes and checksum](https://github.com/John-Pablo-void/Project-Feltline/releases/tag/v1.8.0-preview)
+**[Download FELTLINE 1.8.1 for Android (APK, 44 MiB)](https://github.com/John-Pablo-void/Project-Feltline/raw/refs/heads/android-apk/FELTLINE-1.8.1-arm64.apk)** · [Release notes and checksum](https://github.com/John-Pablo-void/Project-Feltline/releases/tag/v1.8.1-preview)
 
-This preview requires Android 7.0 or later on a 64-bit ARM phone. If the download does not start, [open the APK file page](https://github.com/John-Pablo-void/Project-Feltline/blob/android-apk/FELTLINE-1.8.0-arm64.apk) and select **Download raw file**.
+This preview requires Android 7.0 or later on a 64-bit ARM phone. If the download does not start, [open the APK file page](https://github.com/John-Pablo-void/Project-Feltline/blob/android-apk/FELTLINE-1.8.1-arm64.apk) and select **Download raw file**.
 
-**Keep your existing FELTLINE installation.** This APK installs as **FELTLINE Preview** alongside 1.7.0 and older releases. The original signing key was unavailable, so Android stores the apps separately. To copy an individual game, open **History → Backup** in the old app and save the JSON file. In Preview use **Saved Games → Import game**. Personal profiles and settings stay in the original app.
+**Install over FELTLINE Preview 1.8.0** to keep your games and settings. If you have 1.7.0 or earlier, keep that app installed. Android stores its data separately from Preview. To copy an individual game, open **History → Backup** in the old app and save the JSON file. In Preview use **Saved Games → Import game**. Personal profiles and settings stay in the original app.
 
 FELTLINE manages physical poker games with fictional chips, offline in landscape. The room protocol and save format are unchanged. Give every player the latest preview for private entry during play. See the [roadmap](ROADMAP.md) and [verification log](DEVELOPMENT.md).
 
@@ -53,7 +53,11 @@ If a room is unreachable, allow local network access and check that all phones a
 
 ### Your cards in a multi-phone room
 
-Tap **My cards** in the top bar as soon as the first hand starts. The host and each active player get this button, even while someone else is betting. Choose the suit and rank, or tap **Scan**. Use **Save my cards** to keep a private draft on this phone. A check mark appears beside the button. You can reopen it to edit or use **Clear → Forget my cards**.
+While another player acts, tap **Add my cards** beside their name in the bottom row. If you saved only part of your hand, tap **Finish adding cards** to continue. The hint disappears once the hand is filled in. Your betting controls take that space when your turn starts.
+
+[See the waiting row in Casino and Light](docs/waiting-1.8.1.png)
+
+You can also tap **My cards** in the top bar as soon as the first hand starts. The host and each active player get this button, even while someone else is betting. Choose the suit and rank, or tap **Scan**. Use **Save my cards** to keep a private draft on this phone. A check mark appears beside the button. You can reopen it to edit or use **Clear → Forget my cards**.
 
 A draft lives in memory for the current hand. It disappears when you fold, leave the table or finish the hand. It stays off the network and out of backups. You can wait until showdown to enter your hand instead.
 
@@ -209,7 +213,7 @@ Run init once to link the project. The preview profile explicitly requests an in
 
 ### Install on your phone
 
-The supplied **FELTLINE-1.8.0-arm64.apk** uses Android package `com.johnpablovoid.feltline.preview`, version code 11 and a new preview certificate. Keep earlier versions installed to retain their data. See DEVELOPMENT.md for the file and certificate digests.
+The supplied **FELTLINE-1.8.1-arm64.apk** uses Android package `com.johnpablovoid.feltline.preview`, version code 12 and the same preview certificate as 1.8.0. See DEVELOPMENT.md for the file and certificate digests.
 
 1. Use the download link above on your phone, or copy the APK to Downloads. Verify that you trust its source and signature.
 2. Open it from Files. If Android asks, grant that particular app permission to install unknown apps. Tap **Install**, then revoke the temporary permission.

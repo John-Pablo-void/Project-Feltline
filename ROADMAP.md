@@ -1,6 +1,6 @@
 # FELTLINE development roadmap
 
-**Current milestone · Android 1.8.0 preview, version code 11.** This update keeps the 1.5.0 room protocol and version 1 game records. The next milestone is testing the preview on physical devices. See [DEVELOPMENT.md](DEVELOPMENT.md) for the verification log and [README.md](README.md) for the user guide.
+**Current milestone · Android 1.8.1 preview, version code 12.** This update keeps the 1.5.0 room protocol and version 1 game records. The next milestone is testing the preview on physical devices. See [DEVELOPMENT.md](DEVELOPMENT.md) for the verification log and [README.md](README.md) for the user guide.
 
 ## Architecture and order
 
@@ -74,6 +74,11 @@
 - [ ] Verify on physical decks, especially fans of two cards, glossy paper, large corner indices, steep viewing angles and low-end devices.
 - [ ] Verify the original signing certificate if the old key is recovered. Keep the 1.8 preview key in private storage for future updates.
 
+## Release 1.8.1 · Card entry while waiting
+
+- [x] Give host and guests a quiet shortcut beside the current player’s name in the action row. Reopen partial hands without displaying private cards.
+- [x] Give betting controls priority. Hide the shortcut for complete hands, folded players and spectators.
+
 ## Verification and release policy
 
 Run focused tests during each slice, then typecheck, lint, engine/storage tests, Android TCP integration and the browser suite. Check narrow landscape, large display, all four colour themes, reduced motion and labelled controls. Test old saves and malformed or unauthorized messages. Build signed Android milestones with the original package and signing certificate, increasing version codes. Compare the packaged bundle and signature against Gradle output, publish source and APK on GitHub and verify the fetched checksum. Track physical-device gaps separately from simulated results.
@@ -87,7 +92,7 @@ Run focused tests during each slice, then typecheck, lint, engine/storage tests,
 
 ## Next milestone · physical device validation
 
-- [ ] Install 1.8.0 beside a populated 1.7.0, export and import game backups, and verify offline launch, file picking, sharing and large system fonts. Verify an in-place update on the next release signed for the preview package.
+- [ ] Install 1.8.0 beside a populated 1.7.0, export and import game backups, and verify offline launch, file picking, sharing and large system fonts. Verify an in-place update from 1.8.0 to 1.8.1 with a populated Preview installation.
 - [ ] Check top and bottom placement on a real phone with rotation enabled, then verify the same seats after the host reopens a saved room.
 - [ ] Test two or more Android phones and a spectator over Wi-Fi and a hotspot. Cover device sleep, reconnection, haptics, screen rotation, transfer interruption and host process loss.
 - [ ] Check the camera permission prompt, denial, cancellation and repeated scanning on real phones. Measure incorrect suggestions and rejected scans separately across physical decks, lighting, tilt and glare. Keep explicit human confirmation.
@@ -103,3 +108,4 @@ Run focused tests during each slice, then typecheck, lint, engine/storage tests,
 - 2026-12-14 · Verified the 1.6.1 reader on synthetic JPEGs, including tilted corners, dual indices and ambiguous scans. Tested a 66.6 MB generated archive with the browser offline. Physical deck validation remains open.
 - 2026-12-14 · Added two-card and community row scanning. Verified saved boards, mixing scans with manual picks, undo and the live camera path with simulated video. Hardware testing remains open.
 - 2026-12-15 · Added private hand drafts and full-frame angled photo recognition. Preserved room and record formats. Used a separate Android package to protect installations signed with the unavailable earlier key.
+- 2026-12-15 · Added the waiting row shortcut to private card entry and checked its layout in Casino and Light.

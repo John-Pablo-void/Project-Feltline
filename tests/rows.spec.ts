@@ -174,6 +174,37 @@ test('a flop scan can be completed manually on later streets or together at show
   await expect(g.getByText('2♣', { exact: true })).toBeVisible();
 });
 
+test('waiting players can add private cards from the action row until their hand is complete', async ({
+  page: h,
+  context,
+}) => {
+  const g = await context.newPage();
+  await deal(h, g);
+  await g.setViewportSize({ width: 568, height: 320 });
+  const hint = (p: Page) => p.getByRole('button', { name: /^(Add my cards|Finish adding cards)$/ });
+  await expect(g.getByText('Rose to act')).toBeVisible();
+  await expect(hint(h)).toHaveCount(0);
+  const position = await hint(g).boundingBox();
+  expect(position!.y).toBeGreaterThan(260);
+  await tap(g, 'Add my cards', 'Q of spades', 'Save my cards');
+  await expect(hint(g)).toHaveText('Finish adding cards');
+  await expect(h.getByText('Q♠', { exact: true })).toHaveCount(0);
+  await tap(h, 'Call 5');
+  await expect(g.getByRole('button', { name: 'Check', exact: true })).toBeVisible();
+  await expect(hint(g)).toHaveCount(0);
+  await expect(h.getByText('Sam to act')).toBeVisible();
+  await tap(h, 'Add my cards', 'A of spades', 'K of spades', 'Save my cards');
+  await expect(h.getByText('Sam to act')).toBeVisible();
+  await expect(hint(h)).toHaveCount(0);
+  await tap(g, 'Check', 'Check');
+  await tap(g, 'Finish adding cards');
+  await expect(g.getByLabel('Remove Q of spades')).toBeVisible();
+  await tap(g, '10 of spades', 'Save my cards');
+  await expect(g.getByText('Rose to act')).toBeVisible();
+  await expect(hint(g)).toHaveCount(0);
+  await expect(g.getByRole('button', { name: 'My cards', exact: true })).toBeVisible();
+});
+
 test('private cards from the deal survive bets without being sent or shown until reviewed', async ({
   page: h,
   context,

@@ -1,5 +1,13 @@
 # Feltline development log
 
+## 1.8.1 · Add cards while waiting
+
+- Multiplayer players can open the private hand editor from the bottom row while another connected player acts. The shortcut changes from **Add my cards** to **Finish adding cards** for a partial hand and hides at the variant’s hole-card count. It uses the existing local draft and confirmation flow. Saves and room messages are unchanged.
+- TypeScript, ESLint, 57 Node tests, the TCP integration test and 47 Playwright tests passed on 2026-12-15. The new two-phone test covers a guest at 568 × 320, a host, switching turns, reopening a partial hand, privacy and completed hands. The central display test also checks that spectators never see the hint.
+- Additional browser checks covered larger text in Omaha, Five-Card Draw and Short Deck, a fold at a three-player table, and a disconnected actor. See the [Casino and Light screenshots](docs/waiting-1.8.1.png).
+- Exported web and iOS bundles and assembled the ARM64 release. Verified the bundled source map against 69 app files, the Hermes bytecode against the release output, 16 KiB alignment, ZIP integrity and Android v2 and v3 signatures. The Preview package and signing certificate match 1.8.0. Android version code increased from 11 to 12. An on-device upgrade remains untested.
+- `FELTLINE-1.8.1-arm64.apk` is 46,343,874 bytes. SHA-256 is `8cd797b4e5b1fd8d377bcda8f4721a3cd5fad15b87d8d4dd6123424534b3b68f`.
+
 ## 1.8.0 · Private hands and angled photos
 
 - Each active player in a room can open **My cards** from the deal. A local draft belongs to that table, seat and hand. A bet does not close an editor. The saved draft stays hidden when the host requests hands. **Review my cards → Confirm my cards** sends a hand through the existing showdown command. Community conflicts block submission. Folding, leaving or finishing the hand removes the draft.
