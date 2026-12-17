@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { View, Share, Platform, ScrollView, useWindowDimensions } from 'react-native';
+import { View, ScrollView, useWindowDimensions } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { T, Tag, Page, Panel, Button } from '@/components/ui';
 import { row, grow, useDesign } from '@/theme';
@@ -7,6 +7,7 @@ import { honors, scorecard, standings } from '@/storage/profiles';
 import { signed, tableReport } from '@/storage/statistics';
 import { disk, useSettings } from '@/storage/preferences';
 import { Share2, Trophy } from '@/components/icons';
+import { shareResults } from '@/screens/game-complete';
 export default function Awards() {
   const { id } = useLocalSearchParams<{ id: string }>(),
     { t } = useDesign(),
@@ -38,15 +39,7 @@ export default function Awards() {
   const message = scorecard(report, prefs.awards);
   async function share() {
     try {
-      if (Platform.OS !== 'web' || typeof navigator.share === 'function')
-        await Share.share({ message });
-      else {
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(new Blob([message], { type: 'text/plain' }));
-        a.download = 'feltline-results.txt';
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-      }
+      await shareResults(message);
     } catch (e) {
       fail(String(e));
     }

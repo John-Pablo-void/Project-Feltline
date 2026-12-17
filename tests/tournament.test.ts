@@ -181,6 +181,13 @@ test('advanced stats and profile snapshots use completed active branch only, inc
   a.equal(lifetime(db.history('a')).wins, 2);
   db.remember('r', 0, { ...entry, player: tableReport({ ...r, cursor: 2 }).players[0] });
   a.equal(lifetime(db.history('a')).wins, 1);
+  // Undoing a late registration can reuse a seat. The new player's result
+  // must not be written to a profile attached to the original player.
+  db.bind('second', 0, 'a', p.name);
+  a.equal(db.linked('second', 0, p.name), 'a');
+  a.equal(db.linked('second', 0, q.name), null);
+  db.remember('second', 0, { ...entry, player: q });
+  a.equal(db.history('a').length, 1);
   a.throws(() =>
     readRecord(JSON.stringify({ ...r, cursor: 1, events: [...r.events, { type: 'Check' }] })),
   );

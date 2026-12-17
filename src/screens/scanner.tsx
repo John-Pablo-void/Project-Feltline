@@ -65,6 +65,7 @@ function Example({ mode, h, index = 0 }: { mode: ScanMode; h: number; index?: nu
 
 export function Scanner({
   qr,
+  missed,
   mode = 'corner',
   changeMode,
   batch,
@@ -72,6 +73,7 @@ export function Scanner({
   select,
 }: {
   qr?: 'P' | 'W';
+  missed?: () => void;
   mode?: ScanMode;
   changeMode?: (mode: ScanMode) => void;
   batch?: {
@@ -114,7 +116,11 @@ export function Scanner({
   const title = qr
     ? 'Scan invite'
     : many
-      ? (batch?.board ? ['', '', '', 'Flop', 'Turn', 'River'][count] : 'Your hand') +
+      ? (missed
+          ? 'Test scan'
+          : batch?.board
+            ? ['', '', '', 'Flop', 'Turn', 'River'][count]
+            : 'Your hand') +
         ' · ' +
         count +
         ' cards'
@@ -141,6 +147,7 @@ export function Scanner({
         if (batch && (many || whole)) batch.review(readPhoto(image, count));
         else select(readLooseCorner(image));
       } catch (e) {
+        missed?.();
         fail(e instanceof Error ? e.message : 'Try a clearer photo.');
       }
     } catch (e) {

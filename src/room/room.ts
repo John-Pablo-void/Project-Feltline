@@ -32,6 +32,7 @@ type Screen = {
   error: string;
   status: string;
   closed: boolean;
+  endedByHost?: boolean;
   canRetry?: boolean;
   sending: boolean;
 };
@@ -387,12 +388,14 @@ export class Room {
           this.update({ error: message(e) });
         }
       } else {
-        if (msg.kind === 'ended')
+        if (msg.kind === 'ended') {
+          if (!msg.solo) this.update({ endedByHost: true });
           return this.close(
             msg.solo
               ? 'The host continued on one phone. Your chips are saved on that phone.'
               : 'The host closed the room. Use the new code and your name when the host reopens it.',
           );
+        }
         if (msg.kind === 'denied') return this.close(String(msg.reason));
         if (msg.kind === 'error') return this.update({ error: String(msg.reason), sending: false });
         link.joined = true;

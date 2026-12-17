@@ -21,6 +21,7 @@ import { Room, message, type Options } from '@/room/room';
 import { network } from '@/room/network';
 import { displayCode, parseCode } from '@/room/protocol';
 import { Scanner } from '@/screens/scanner';
+import { GameComplete } from '@/screens/game-complete';
 import { Central } from '@/screens/central';
 import { Session } from '@/screens/session';
 import { Lobby } from '@/screens/lobby';
@@ -46,6 +47,7 @@ function Live({
     status,
     code,
     closed,
+    endedByHost,
     canRetry,
     error,
     sending,
@@ -80,6 +82,14 @@ function Live({
       return () => sub.remove();
     }, [room, transfer, request, switching, s?.board, closed, back]),
   );
+  if (
+    closed &&
+    endedByHost &&
+    s?.board?.state.result &&
+    s.board.state.players.filter((p) => p.stack).length === 1
+  ) {
+    return <GameComplete board={s.board} room={s} home={leave} back={leave} />;
+  }
   if (!s || closed)
     return (
       <Page title={closed ? 'Room disconnected' : 'Multi-phone'} back={back}>

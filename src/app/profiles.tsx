@@ -6,8 +6,8 @@ import { View, ScrollView, useWindowDimensions } from 'react-native';
 import { people, useSettings } from '@/storage/preferences';
 import { avatars, type Profile, lifetime, uid } from '@/storage/profiles';
 import { signed, percent } from '@/storage/statistics';
-import { Page, Tag, Button, Input, T, Overlay } from '@/components/ui';
-import { Colour } from '@/components/forms';
+import { Page, Tag, Button, T } from '@/components/ui';
+import { ProfileEditor } from '@/screens/profile-editor';
 import { grow, row, wrap, useDesign, center } from '@/theme';
 import { Stacks } from './statistics';
 export default function Profiles() {
@@ -17,9 +17,7 @@ export default function Profiles() {
   const compact = height < 365 || width < 700;
   const list = people.all(),
     [choice, choose] = useState(''),
-    [draft, set] = useState<Profile>(),
-    [tint, color] = useState(false),
-    [error, fail] = useState('');
+    [draft, set] = useState<Profile>();
   const current = list.find((a) => a.id === choice) ?? list[0],
     history = current ? people.history(current.id) : [],
     p = lifetime(history);
@@ -31,7 +29,6 @@ export default function Profiles() {
       icon={Plus}
       label="New profile"
       on={() => {
-        fail('');
         set({
           id: uid(),
           avatar: avatars[list.length % avatars.length],
@@ -137,7 +134,6 @@ export default function Profiles() {
                   small
                   on={() => {
                     set(current);
-                    fail('');
                   }}
                 />
               </ScrollView>
@@ -258,53 +254,13 @@ export default function Profiles() {
         </>
       )}
       {draft && (
-        <Overlay>
-          <ScrollView contentContainerStyle={{ gap: 9 }} keyboardShouldPersistTaps="handled">
-            <View style={row}>
-              <Token size={62} avatar={draft.avatar} color={draft.color} />
-              <Input
-                style={grow}
-                label="Profile name"
-                value={draft.name}
-                set={(name) => set({ ...draft, name })}
-              />
-            </View>
-            <View style={wrap}>
-              {avatars.map((a) => (
-                <Button
-                  key={a}
-                  label={a}
-                  primary={draft.avatar === a}
-                  on={() => set({ ...draft, avatar: a })}
-                />
-              ))}
-            </View>
-            <Button label={'Colour  ' + draft.color} small on={() => color(true)} />
-            {!!error && <T color={t.danger}>{error}</T>}
-          </ScrollView>
-          <View style={row}>
-            <Button label="Cancel" on={() => set(undefined)} />
-            <Button
-              primary
-              label="Save profile"
-              on={() => {
-                try {
-                  people.put(draft);
-                  choose(draft.id);
-                  set(undefined);
-                } catch (e) {
-                  fail(String(e));
-                }
-              }}
-            />
-          </View>
-        </Overlay>
-      )}
-      {tint && draft && (
-        <Colour
-          current={draft.color}
-          set={(color) => set({ ...draft, color })}
-          close={() => color(false)}
+        <ProfileEditor
+          initial={draft}
+          close={() => set(undefined)}
+          save={(saved) => {
+            choose(saved.id);
+            set(undefined);
+          }}
         />
       )}
     </Page>

@@ -1,5 +1,19 @@
 # Feltline development log
 
+## 1.8.3 · Practice scans, one-phone profiles and final results
+
+- Settings → Data opens a standalone scanner test. It uses the same camera, file picker, decoding limits and recognition modules as a game. Results are visible for review and kept only in the screen’s React state. The tally counts complete scans after grading. Partial and failed recognition count as misses. Permission failures and picker cancellations do not affect the score.
+- One-phone setup always offers a profile picker. The picker shares the profile editor with the Profiles page, prevents duplicate assignments and allows switching back to guest entry. Players can also confirm a profile link from an unassigned seat after the deal. The saved in-game name guards new links against a different player taking the same seat index after undo. The profile association is local and stays out of exports and network messages.
+- **Finish game** now opens a champion screen. The host can inspect results and go back to the table before leaving. A one-phone rematch copies the original roster and rules into setup. Starting it creates a separate record. Guests rely on their own report and public seat balances. A normal host close after the last elimination preserves the summary on connected devices. Unexpected disconnections keep the existing recovery path. Room and save formats are unchanged.
+- See [four screenshots](docs/finish-1.8.3.png) of scanner diagnostics, player setup, standings and honours.
+
+### Verification on 2026-12-17
+
+- TypeScript, ESLint, 57 Node tests and the encrypted Android TCP integration test passed. Verified that a replacement registration cannot write into another player’s linked history. Checked layouts at 568 × 320 and 844 × 390 in Light, Dark, Casino and Mirage.
+- The 54-test browser run passed. A follow-up run repeated two scanner flows and passed one additional diagnostics test using simulated live camera capture, a blank photo, an automatic miss and reset. Multiplayer checks covered both host and guest results. One-phone checks included creating and selecting profiles, preventing duplicate use, linking a seat and reopening, replaying the last hand and preserving the old game during a rematch.
+- Exported web and iOS bundles. Android Gradle assembled the ARM64 release. Compared the bundle map with 74 source files and verified Hermes bytecode and all 1,282 non-signature entries, including 30 native libraries. The APK passed 16 KiB alignment, ZIP integrity and v2 and v3 signature checks. Version code 14 retains the Preview package and certificate. Installation over a populated Preview, native iOS and physical camera testing remain open.
+- `FELTLINE-1.8.3-arm64.apk` is 46,372,546 bytes. SHA-256 is `62462d88f49b31c13199702a2b0831e64c0ab5a679618291c313a2e759ae6130`.
+
 ## 1.8.2 · Private confirmation and overlapping cards
 
 - A saved hand opens face down at showdown. The picker switches to the same review when the last private card is added. Only **Confirm cards** sends the hand. **Edit cards** returns to the picker. Saved partial hands and board conflicts require correction. No room or save schema changes.

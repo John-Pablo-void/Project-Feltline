@@ -280,12 +280,14 @@ export function Details({
   id,
   close,
   stats,
+  profile,
   moveSeat,
 }: {
   s: State;
   id: number;
   close: () => void;
   stats?: () => void;
+  profile?: React.ReactNode;
   moveSeat?: DropSeat;
 }) {
   const q = s.players[id],
@@ -311,6 +313,7 @@ export function Details({
             <T>
               Turn order {id + 1} · Physical seat {s.seats.indexOf(id) + 1}
             </T>
+            {profile}
             {moveSeat && <SideChoices id={id} seats={s.seats} sides={s.sides} drop={moveSeat} />}
           </>
         ) : (

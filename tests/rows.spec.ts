@@ -349,13 +349,7 @@ test('a later public card that conflicts with a private draft requires correctio
   await expect(g.getByRole('button', { name: 'Save my cards' })).toBeDisabled();
 });
 
-test('the live camera reads a simulated landscape flop before confirmation', async ({
-  page: h,
-  context,
-}) => {
-  test.setTimeout(90000);
-  const g = await context.newPage();
-  await flop(h, g);
+async function simulateFlop(h: Page) {
   const encoded = (await photo(h, three)).toString('base64');
   // Give CameraView a real video stream from a synthetic canvas. No hardware
   // or photos from the device are accessed during this test.
@@ -386,10 +380,78 @@ test('the live camera reads a simulated landscape flop before confirmation', asy
       return stream;
     };
   }, encoded);
+}
+test('the live camera reads a simulated landscape flop before confirmation', async ({
+  page: h,
+  context,
+}) => {
+  test.setTimeout(90000);
+  const g = await context.newPage();
+  await flop(h, g);
+  await simulateFlop(h);
   await tap(h, 'Board', 'Scan', 'Use camera', 'Take photo');
   await expect(h.getByRole('button', { name: 'Add 3 cards' })).toBeVisible();
   await expect(g.getByText('A♠', { exact: true })).toHaveCount(0);
   await tap(h, 'Add 3 cards', 'Save flop');
   for (const name of ['A♠', 'K♠', 'J♠'])
     await expect(g.getByText(name, { exact: true })).toBeVisible();
+});
+
+test('scanner test handles a fan and a public row without creating a game', async ({ page }) => {
+  await page.setViewportSize({ width: 568, height: 320 });
+  await page.goto('/');
+  await tap(page, 'Settings', 'Data', 'Test card scanner', 'Hole cards · 2');
+  const { jpeg } = await fanPhoto(page, ['Ac', 'As'], 2, 30, 'printed', 730);
+  const chooser = page.waitForEvent('filechooser');
+  await tap(page, 'Choose photo');
+  await (
+    await chooser
+  ).setFiles({ name: 'pair.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(jpeg, 'base64') });
+  for (const card of ['A of spades', 'A of clubs'])
+    await expect(page.getByLabel(card, { exact: true })).toBeVisible();
+  await tap(page, 'Correct');
+  await expect(page.getByText('1 correct · 0 missed')).toBeVisible();
+  await tap(page, 'Incorrect');
+  await expect(page.getByText('0 correct · 1 missed')).toBeVisible();
+  await tap(page, 'Flop · 3');
+  await scan(page, three);
+  await expect(page.getByText('Latest scan · 3/3 read')).toBeVisible();
+  await tap(page, 'Correct', 'Scan again', 'Cancel');
+  await expect(page.getByText('1 correct · 1 missed')).toBeVisible();
+  await tap(page, 'Back', 'Test card scanner');
+  await expect(page.getByText('0 correct · 0 missed')).toBeVisible();
+  expect(
+    await page.evaluate(() =>
+      Object.keys(localStorage).some(
+        (k) => k.startsWith('feltline.game.') || k.startsWith('feltline.personal.'),
+      ),
+    ),
+  ).toBe(false);
+});
+
+test('scanner diagnostics can capture using the live camera and count a failed read locally', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await tap(page, 'Settings', 'Data', 'Test card scanner', 'Flop · 3');
+  await simulateFlop(page);
+  await tap(page, 'Use camera', 'Take photo');
+  await expect(page.getByText('Latest scan · 3/3 read')).toBeVisible();
+  await tap(page, 'Correct', 'Hole cards · 2');
+  const empty = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 420;
+    return canvas.toDataURL('image/jpeg').split(',')[1];
+  });
+  const file = page.waitForEvent('filechooser');
+  await tap(page, 'Choose photo');
+  await (
+    await file
+  ).setFiles({ name: 'blank.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(empty, 'base64') });
+  await expect(page.getByText(/Fan the cards so one complete/)).toBeVisible();
+  await tap(page, 'Cancel');
+  await expect(page.getByText('1 correct · 1 missed')).toBeVisible();
+  await tap(page, 'Reset');
+  await expect(page.getByText('0 correct · 0 missed')).toBeVisible();
+  await expect(page.getByText('Check your deck')).toBeVisible();
 });

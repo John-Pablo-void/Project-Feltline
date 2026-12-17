@@ -1,6 +1,6 @@
 {
   "name": "feltline",
-  "version": "1.8.2",
+  "version": "1.8.3",
   "main": "expo-router/entry",
   "dependencies": {
     "@expo-google-fonts/cinzel": "^0.4.2",

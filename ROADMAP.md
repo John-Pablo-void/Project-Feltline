@@ -1,6 +1,6 @@
 # FELTLINE development roadmap
 
-**Current milestone · Android 1.8.2 preview, version code 13.** This update keeps the 1.5.0 room protocol and version 1 game records. The next milestone is testing the preview on physical devices. See [DEVELOPMENT.md](DEVELOPMENT.md) for the verification log and [README.md](README.md) for the user guide.
+**Current milestone · Android 1.8.3 preview, version code 14.** This update keeps the 1.5.0 room protocol and version 1 game records. The next milestone is testing the preview on physical devices. See [DEVELOPMENT.md](DEVELOPMENT.md) for the verification log and [README.md](README.md) for the user guide.
 
 ## Architecture and order
 
@@ -86,6 +86,14 @@
 - [x] Train an offline classifier for overlapping pairs, flag single-corner reads and test rotated fans and unreadable cards.
 - [ ] Validate real fanned cards across print sizes, four-index decks, motion blur and phone cameras. Check release, drag-off, interruption and backgrounding on physical devices.
 
+## Release 1.8.3 · Practice scans, one-phone profiles and final results
+
+- [x] Add an offline test under Settings → Data with the real scanner, readable card previews, correctable grades and temporary counters.
+- [x] Let players create and choose profiles from one-phone setup, switch to a guest and link unassigned seats during a game.
+- [x] Open a persistent champion screen with standings, optional awards, replay, statistics, sharing and an explicit exit. Let guests keep their own summary after the host closes the room.
+- [x] Start a one-phone rematch through a new editable setup without modifying completed hands.
+- [ ] Check the practice camera with real decks, file permissions and a range of native Android font sizes.
+
 ## Verification and release policy
 
 Run focused tests during each slice, then typecheck, lint, engine/storage tests, Android TCP integration and the browser suite. Check narrow landscape, large display, all four colour themes, reduced motion and labelled controls. Test old saves and malformed or unauthorized messages. Build signed Android milestones with the original package and signing certificate, increasing version codes. Compare the packaged bundle and signature against Gradle output, publish source and APK on GitHub and verify the fetched checksum. Track physical-device gaps separately from simulated results.
@@ -99,7 +107,7 @@ Run focused tests during each slice, then typecheck, lint, engine/storage tests,
 
 ## Next milestone · physical device validation
 
-- [ ] Install 1.8.0 beside a populated 1.7.0, export and import game backups, and verify offline launch, file picking, sharing and large system fonts. Verify an in-place update from 1.8.0 and 1.8.1 to 1.8.2 with a populated Preview installation.
+- [ ] Install 1.8.0 beside a populated 1.7.0, export and import game backups, and verify offline launch, file picking, sharing and large system fonts. Verify an in-place update from 1.8.0 through 1.8.2 to 1.8.3 with a populated Preview installation.
 - [ ] Check top and bottom placement on a real phone with rotation enabled, then verify the same seats after the host reopens a saved room.
 - [ ] Test two or more Android phones and a spectator over Wi-Fi and a hotspot. Cover device sleep, reconnection, haptics, screen rotation, transfer interruption and host process loss.
 - [ ] Check the camera permission prompt, denial, cancellation and repeated scanning on real phones. Measure incorrect suggestions and rejected scans separately across physical decks, lighting, tilt and glare. Keep explicit human confirmation.
@@ -117,3 +125,4 @@ Run focused tests during each slice, then typecheck, lint, engine/storage tests,
 - 2026-12-15 · Added private hand drafts and full-frame angled photo recognition. Preserved room and record formats. Used a separate Android package to protect installations signed with the unavailable earlier key.
 - 2026-12-15 · Added the waiting row shortcut to private card entry and checked its layout in Casino and Light.
 - 2026-12-15 · Added hold-to-peek review and trained the two-card reader on generated fans. Checked the new confirmation screen in Dark and Mirage.
+- 2026-12-17 · Added scanner diagnostics, profile creation and linking during one-phone play, and a final results screen with an editable rematch. Kept room messages and save formats compatible.

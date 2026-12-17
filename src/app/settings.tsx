@@ -225,6 +225,12 @@ export default function Settings() {
                 <Button label="Saved games · History · Export" on={() => router.push('/saved')} />
               )}
               <Button label="Reset settings" danger on={() => confirm(true)} />
+              {!inGame && (
+                <>
+                  <Tag>Diagnostics</Tag>
+                  <Button small label="Test card scanner" on={() => router.push('/scanner-test')} />
+                </>
+              )}
             </Panel>
           ) : (
             <Panel style={wrap}>

@@ -17,6 +17,13 @@ export function profiles(db: StoragePort) {
   const all = (): Profile[] => JSON.parse(db.get(key) ?? '[]');
   const link = (table: string, seat: number) => 'feltline.link.' + table + '.' + seat;
   const results = (id: string) => 'feltline.personal.' + id + '.';
+  // A late registration can be undone and a different player registered
+  // at that index. Guard links made during play with the saved table name.
+  const linked = (table: string, seat: number, name?: string) => {
+    const key = link(table, seat);
+    const member = name === undefined ? null : db.get(key + '.member');
+    return member !== null && member !== name ? null : db.get(key);
+  };
   return {
     all,
     put(profile: Profile) {
@@ -29,12 +36,15 @@ export function profiles(db: StoragePort) {
       );
       db.set(key, JSON.stringify([...list, { ...profile, name: profile.name.trim() }]));
     },
-    linked: (id: string, seat: number) => db.get(link(id, seat)),
-    bind(game: string, seat: number, id: string) {
-      db.set(link(game, seat), id);
+    linked,
+    bind(game: string, seat: number, id: string, name?: string) {
+      const key = link(game, seat);
+      if (name !== undefined) db.set(key + '.member', name);
+      else if (db.get(key + '.member') !== null) db.remove(key + '.member');
+      db.set(key, id);
     },
     remember(game: string, seat: number, entry: Personal) {
-      const id = db.get(link(game, seat));
+      const id = linked(game, seat, entry.player.name);
       if (!id) return;
       const k = results(id) + game + '.' + seat;
       if (entry.player.played) db.set(k, JSON.stringify(entry));

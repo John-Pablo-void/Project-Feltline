@@ -8,7 +8,7 @@ import {
   Keyboard,
 } from 'react-native';
 import Animated, { FadeInRight } from 'react-native-reanimated';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { ArrowUp, ArrowDown, Minus, Plus, Trash2, ChevronRight, Check } from '@/components/icons';
 import { Button, Page, Panel, T, Tag, Input, Overlay } from '@/components/ui';
 import { Colour, RulesForm, ruleError } from '@/components/forms';
@@ -20,7 +20,34 @@ import { ProfilePicker } from '@/screens/profile-picker';
 import { people, disk, useSettings } from '@/storage/preferences';
 
 const steps = ['Players', 'Seats', 'Blinds'];
+// Build a fresh editable setup. Do not copy events, clock state or remote
+// identifiers. Profile links live separately on this phone.
+function previous(id?: string) {
+  if (!id) return;
+  try {
+    const record = disk.load(id);
+    const source = record.lineage ?? id;
+    const profiles = people.all();
+    const { setup } = record;
+    const players = setup.players.map(({ name, color }, i) => {
+      const profile = profiles.find((q) => q.id === people.linked(source, i, name));
+      return { name: profile?.name ?? name, color, profile: profile?.id };
+    });
+    return {
+      players,
+      rules: setup.rules,
+      dealer: setup.dealer,
+      sides: setup.sides,
+      name: record.name,
+    };
+  } catch {
+    return;
+  }
+}
+
 export default function NewGame() {
+  const { again } = useLocalSearchParams<{ again?: string }>();
+  const [last] = useState(() => previous(again));
   const { t, move } = useDesign();
   const { prefs: p } = useSettings();
   const { width } = useWindowDimensions();
@@ -29,17 +56,19 @@ export default function NewGame() {
     name: 'Player ' + (i + 1),
     color: colors[i],
   });
-  const [players, list] = useState(() => [0, 1].map(make));
-  const [dealer, button] = useState(0),
-    [rules, setRules] = useState(p.ruleset);
-  const [name, rename] = useState('Home game'),
+  const [players, list] = useState<ReturnType<typeof make>[]>(
+    () => last?.players ?? [0, 1].map(make),
+  );
+  const [dealer, button] = useState(last?.dealer ?? 0),
+    [rules, setRules] = useState(last?.rules ?? p.ruleset);
+  const [name, rename] = useState(last?.name ?? 'Home game'),
     [step, show] = useState(0),
     [picker, pick] = useState(-1),
     [error, fail] = useState('');
   const n = players.length;
   // Setup is clockwise. Freeze this roster at deal time, then track display swaps separately.
   const seats = players.map((_, i) => i);
-  const [sides, setSides] = useState<number[]>();
+  const [sides, setSides] = useState<number[] | undefined>(last?.sides);
   const [moving, movePlayer] = useState(-1);
   const setup = { players, seats, rules, dealer, sides };
   function arrange(items: typeof players, edges: number[]) {
@@ -51,6 +80,8 @@ export default function NewGame() {
   let issue = '';
   try {
     validate({ ...setup, rules: p.ruleset });
+    const ids = players.flatMap((q) => (q.profile ? [q.profile] : []));
+    if (new Set(ids).size !== ids.length) issue = 'Each profile can play only once.';
     if (!name.trim()) issue = 'Name this table.';
   } catch (e) {
     issue = (e as Error).message;
@@ -189,6 +220,11 @@ export default function NewGame() {
               <T bold>{n} / 10</T>
               <Button small label="Add player" icon={Plus} disabled={n === 10} on={add} />
             </View>
+            {last && (
+              <T size="small" color={t.muted}>
+                Rematch · Original players and rules. Your previous game is saved.
+              </T>
+            )}
             {new Set(players.map((q) => q.color.toLowerCase())).size < n && (
               <T color={t.danger}>
                 Some players share a colour. Choose distinct colours or enable numbered indicators.
@@ -216,6 +252,14 @@ export default function NewGame() {
                     </Pressable>
                     <ProfilePicker
                       current={q.profile}
+                      local={{
+                        player: q,
+                        used: players.map((player) => player.profile),
+                        guest: () =>
+                          list(
+                            players.map((v, k) => (k === i ? { name: v.name, color: v.color } : v)),
+                          ),
+                      }}
                       pick={(p) =>
                         list(
                           players.map((v, k) =>
@@ -224,16 +268,20 @@ export default function NewGame() {
                         )
                       }
                     />
-                    <Input
-                      style={grow}
-                      label={'Name ' + (i + 1)}
-                      value={q.name}
-                      set={(name) =>
-                        list(
-                          players.map((v, k) => (i === k ? { ...v, name, profile: undefined } : v)),
-                        )
-                      }
-                    />
+                    {!q.profile && (
+                      <Input
+                        style={grow}
+                        label={'Name ' + (i + 1)}
+                        value={q.name}
+                        set={(name) =>
+                          list(
+                            players.map((v, k) =>
+                              i === k ? { ...v, name, profile: undefined } : v,
+                            ),
+                          )
+                        }
+                      />
+                    )}
                     <Button
                       label={'Up ' + (i + 1)}
                       only

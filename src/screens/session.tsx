@@ -1,9 +1,11 @@
+import { GameComplete } from './game-complete';
 import { Timer, Changes, NextDeal, ScheduleDetails } from './competition';
 import { holeCount } from '@/engine/cards';
 import { isDraw, stageName } from '@/engine/schedule';
 import { people, disk } from '@/storage/preferences';
 import { tableReport } from '@/storage/statistics';
 import { CardTable, Winners } from './cards';
+import { ProfilePicker } from './profile-picker';
 import { Invite } from './invite';
 
 import { useCallback, useEffect, useState, useRef } from 'react';
@@ -56,7 +58,7 @@ export function Session({
   const s = r.state;
   const [auto, choose] = useState<number>(),
     [boardHand, openBoard] = useState<number>(),
-    [dialog, modal] = useState<'winners' | 'invite' | 'adjust' | 'schedule'>();
+    [dialog, modal] = useState<'winners' | 'invite' | 'adjust' | 'schedule' | 'results'>();
   const guest = !!room && room.me !== room.host;
   const multiplayer = !!room;
   const { width } = useWindowDimensions();
@@ -87,13 +89,14 @@ export function Session({
   const [pending, ask] = useState<Action>();
   const [error, fail] = useState('');
   const [flight, fly] = useState<Flight>();
+  const [linked, refreshLinks] = useState(0);
   const [moment, announce] = useState<Moment>();
   useEffect(() => {
     try {
       const source = r.lineage ?? r.id;
       if (room && room.personal && profile) people.bind(source, room.me, profile);
       const ids = room ? [room.me] : s.players.map((_, i) => i);
-      const bound = ids.filter((i) => people.linked(source, i));
+      const bound = ids.filter((i) => people.linked(source, i, s.players[i].name));
       if (!bound.length) return;
       const report = room ? undefined : tableReport(disk.load(r.id));
       for (const i of bound) {
@@ -113,6 +116,7 @@ export function Session({
     }
   }, [
     room,
+    linked,
     profile,
     r.lineage,
     r.edited,
@@ -237,6 +241,14 @@ export function Session({
   }, [boardHand, editingBoard]);
   const showHand = !!handKey && !room?.entry && !editingBoard && (!review || auto !== r.edited);
   const openMyCards = () => viewHand(handKey);
+  const source = r.lineage ?? r.id;
+  const details = typeof panel === 'number' && panel >= 0 && !room ? panel : undefined;
+  const used =
+    details === undefined
+      ? []
+      : s.players.map((m, i) => people.linked(source, i, m.name) ?? undefined);
+  const identity =
+    details === undefined ? undefined : people.all().find((q) => q.id === used[details]);
   const champion = !!s.result && s.players.filter((q) => q.stack).length === 1;
   const who = s.players[s.actor];
   const suggestCards =
@@ -247,6 +259,8 @@ export function Session({
     room?.connected[s.actor] &&
     (localCards?.length ?? 0) < holeCount(s.rules.variant);
   const angle = !room && p.facePlayer && who ? seatAngle(s.seats, s.actor, s.sides) : undefined;
+  if (champion && dialog === 'results')
+    return <GameComplete board={r} room={room} home={home} back={() => modal(undefined)} />;
   return (
     <Surface style={{ padding: 8, gap: 5 }}>
       <View style={row}>
@@ -358,7 +372,7 @@ export function Session({
                 champion={champion}
                 offline={!!missing}
                 adjust={() => modal('adjust')}
-                on={() => (champion ? home() : perform({ type: 'Next' }))}
+                on={() => (champion ? modal('results') : perform({ type: 'Next' }))}
               />
             </View>
           ) : room && (s.result || sending || (who ? !mine : guest)) ? (
@@ -383,6 +397,9 @@ export function Session({
                         ? 'Host is choosing winners'
                         : 'Waiting for the host to reveal'}
               </T>
+              {champion && guest && (
+                <Button primary small label="View results" on={() => modal('results')} />
+              )}
               {suggestCards && (
                 <>
                   <View style={{ width: 1, height: 16, backgroundColor: t.edge }} />
@@ -432,6 +449,29 @@ export function Session({
         <Details
           s={s}
           id={panel}
+          profile={
+            details !== undefined &&
+            s.players[details] &&
+            (identity ? (
+              <T color={t.gold} bold>
+                {identity.avatar} Linked profile · {identity.name}
+              </T>
+            ) : (
+              <View style={row}>
+                <ProfilePicker
+                  local={{ player: s.players[details], used }}
+                  pick={(q) => {
+                    try {
+                      people.bind(source, details, q.id, s.players[details].name);
+                      refreshLinks((n) => n + 1);
+                    } catch (e) {
+                      fail(String(e));
+                    }
+                  }}
+                />
+              </View>
+            ))
+          }
           moveSeat={moveSeat}
           close={close}
           stats={

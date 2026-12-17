@@ -1,12 +1,20 @@
 # Project Feltline
 
-**[Download FELTLINE 1.8.2 for Android (APK, 44 MiB)](https://github.com/John-Pablo-void/Project-Feltline/raw/refs/heads/android-apk/FELTLINE-1.8.2-arm64.apk)** · [Release notes and checksum](https://github.com/John-Pablo-void/Project-Feltline/releases/tag/v1.8.2-preview)
+**[Download FELTLINE 1.8.3 for Android (APK, 44 MiB)](https://github.com/John-Pablo-void/Project-Feltline/raw/refs/heads/android-apk/FELTLINE-1.8.3-arm64.apk)** · [Release notes and checksum](https://github.com/John-Pablo-void/Project-Feltline/releases/tag/v1.8.3-preview)
 
-This preview requires Android 7.0 or later on a 64-bit ARM phone. If the download does not start, [open the APK file page](https://github.com/John-Pablo-void/Project-Feltline/blob/android-apk/FELTLINE-1.8.2-arm64.apk) and select **Download raw file**.
+This preview requires Android 7.0 or later on a 64-bit ARM phone. If the download does not start, [open the APK file page](https://github.com/John-Pablo-void/Project-Feltline/blob/android-apk/FELTLINE-1.8.3-arm64.apk) and select **Download raw file**.
 
-**Install over FELTLINE Preview 1.8.0 or 1.8.1** to keep your games and settings. If you have 1.7.0 or earlier, keep that app installed. Android stores its data separately from Preview. To copy an individual game, open **History → Backup** in the old app and save the JSON file. In Preview use **Saved Games → Import game**. Personal profiles and settings stay in the original app.
+**Install over FELTLINE Preview 1.8.0, 1.8.1 or 1.8.2** to keep your games and settings. If you have 1.7.0 or earlier, keep that app installed. Android stores its data separately from Preview. To copy an individual game, open **History → Backup** in the old app and save the JSON file. In Preview use **Saved Games → Import game**. Personal profiles and settings stay in the original app.
 
 FELTLINE manages physical poker games with fictional chips, offline in landscape. The room protocol and save format are unchanged. Give every player the latest preview for private entry during play. See the [roadmap](ROADMAP.md) and [verification log](DEVELOPMENT.md).
+
+## New in 1.8.3
+
+- From the main menu open **Settings → Data** and choose **Test card scanner** under **Diagnostics**. Try a corner, whole card, pair or board without starting a game.
+- In **New Game → Players**, tap **Profile** beside a name to select or create a player. You can also tap a guest’s seat during one-phone play to link their results.
+- With one player left, **Finish game** opens the champion screen. Review the standings, share results or replay the last hand. Choose **Main menu** when you are ready to leave. **Rematch** on one phone opens a fresh setup using the original lineup and rules, with the old game still saved.
+
+![Light scanner test, Dark player setup, Casino final standings and Mirage awards](docs/finish-1.8.3.png)
 
 ## Explore the menus
 
@@ -92,6 +100,12 @@ A later full-board photo must contain the previously selected cards, even when t
 
 The host needs the confirmed hands in memory to compare them. Use a host you trust. Spectators receive public board cards. The host saves the final board and winning combinations with an evaluated award. Losing private cards and photos stay out of the game history.
 
+### Test the scanner on your phone
+
+Open **Settings → Data → Test card scanner** outside a game. Select the number of cards, then **Use camera** or **Choose photo**. For a turn or river test, include the whole board. Review the ranks and suits, then tap **Correct** or **Incorrect**. Changing your grade updates the count for the same scan. Recognition errors and partial reads count as misses. A complete reading only counts once you grade it.
+
+Tap **Scan again** for another attempt. The test shows your cards openly. **Reset** clears the results, and leaving the screen ends the test. The app does not add the photos, grades or card values to your game history, profiles or backups.
+
 ### Check photos from your deck
 
 [Download the offline card checker](https://github.com/John-Pablo-void/Project-Feltline/raw/refs/heads/android-apk/FELTLINE-1.8.0-card-check.zip). Extract **FELTLINE-card-check.html** and open it in a current desktop browser. Pick **Whole cards** or **Single corners** and select a ZIP or individual JPEGs and PNGs. Use one framing style per batch. The checker tests individual cards and corners. Use the app to scan a row. Resizing, camera framing and compression can differ on a phone.
@@ -145,6 +159,10 @@ Open **Table menu → Statistics** to see players in order of net chips. Tap a n
 - All-in outcomes, streaks, largest losses, results by position, BB per 100 hands and a running BB chart use the big blind at each deal. Rebuys and add-ons change stack size separately from net winnings.
 
 ## Profiles, awards, replay and backups
+
+- To choose a different player during one-phone setup, tap **Change profile**. Choose **Play as guest** to keep an editable name without tracking results. Each profile can be used once per table. Reordering the lineup moves the profile with its player.
+- For an unlinked player on a running or resumed one-phone table, tap the seat and **Link profile**. Select or create a profile, then confirm **Link results**. This links the entire game, including completed hands, while keeping the original table name for that player. The link stays in place for this game.
+- At a completed multiplayer table, **View results** shows guests their own record and final stacks. The host can share the full standings. Selecting **Main menu** on the host closes the room. When the closure reaches guests, their results stay open. Other disconnections still offer the usual recovery flow.
 
 - Create a **Profile** from the home screen and choose it when taking a seat. The local ID links the avatar, name and preferred colour to a personal record. **Profiles** shows lifetime results, game-by-game performance, tournament placements and achievements. Rejoining a table updates that result. A guest needs to connect to receive new results. Deleting a table leaves personal results intact.
 - Tap **Awards** on the results table or in History to review standings and **Share results** as text. Tied leaders share the top spot. Live wagers count toward stacks until the hand ends. Net chips exclude rebuys and add-ons. A rebuy removes the previous elimination, and late entrants count toward final placings. **Settings → Players → Achievements and awards** controls optional honours.
@@ -219,7 +237,7 @@ Run init once to link the project. The preview profile explicitly requests an in
 
 ### Install on your phone
 
-The supplied **FELTLINE-1.8.2-arm64.apk** uses Android package `com.johnpablovoid.feltline.preview`, version code 13 and the same preview certificate as 1.8.0 and 1.8.1. See DEVELOPMENT.md for the file and certificate digests.
+The supplied **FELTLINE-1.8.3-arm64.apk** uses Android package `com.johnpablovoid.feltline.preview`, version code 14 and the same preview certificate as 1.8.0 through 1.8.2. See DEVELOPMENT.md for the file and certificate digests.
 
 1. Use the download link above on your phone, or copy the APK to Downloads. Verify that you trust its source and signature.
 2. Open it from Files. If Android asks, grant that particular app permission to install unknown apps. Tap **Install**, then revoke the temporary permission.
